@@ -1184,7 +1184,11 @@
 	dr_mode = "otg";
 	usb-role-switch;
 	role-switch-default-mode = "peripheral";
+	tx-fifo-resize;
 	snps,dis_u2_susphy_quirk;
+	snps,dis_enblslpm_quirk;
+	snps,usb2-lpm-disable;
+	snps,usb2-gadget-lpm-disable;
 	snps,dis-u1-entry-quirk;
 	snps,dis-u2-entry-quirk;
 	status = "okay";

@@ -84,7 +84,7 @@ cd Mwrt-Mu5250
 
 ### 2. Extract Factory Wireless Calibration & Firmware from Your U60 Pro
 
-Proprietary Qualcomm/ZTE wireless blobs are not distributed in this repository. Connect your U60 Pro running **Stock ZTE OS** with root SSH enabled (default `192.168.0.1`) and run:
+Proprietary Qualcomm/ZTE wireless blobs are not distributed in this repository. Connect your U60 Pro running **Stock ZTE OS** (compatible across Stock firmware versions such as `B27` / `B28` / `B31`, verifying the QCA 16-bit XOR checksum on `regdb.bin`) with root SSH enabled (default `192.168.0.1`) and run:
 
 ```bash
 ./scripts/extract-stock-firmware.sh root@192.168.0.1
