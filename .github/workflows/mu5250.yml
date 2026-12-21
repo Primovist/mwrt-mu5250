@@ -21,7 +21,7 @@ permissions:
 concurrency: mwrt-build-${{ github.event_name == 'release' && github.event.release.tag_name || 'stock' }}
 jobs:
   build:
-    if: github.repository == 'Primovist/mwrt-mu5250' && github.actor == github.repository_owner && ((github.event_name == 'push' && github.event.head_commit.message == 'Preflight better-speedtest with Go 1.26 before the MU5250 build') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.release.tag_name == 'stock'))
+    if: github.repository == 'Primovist/mwrt-mu5250' && github.actor == github.repository_owner && ((github.event_name == 'push' && github.event.head_commit.message == 'Build U-WRT and validate service startup links') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.release.tag_name == 'stock'))
     runs-on: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
     timeout-minutes: 360
     steps:
@@ -40,6 +40,8 @@ jobs:
         run: |
           git rev-parse HEAD | tee "$RUNNER_TEMP/source.txt"
           bash scripts/extract-stock-firmware.sh --from-archive "$RUNNER_TEMP/u60-fw.tar.gz"
+      - name: Apply U-WRT labels and boot services
+        run: python3 ci/uwrt.py
       - name: Prepare hosted runner
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/chromium /opt/microsoft /opt/google
@@ -73,6 +75,7 @@ jobs:
         if: ${{ !inputs.preflight }}
         run: |
           bash scripts/build-from-source.sh
+          python3 ci/uwrt.py release/mwrt-*-installer.tar.gz
           cd release
           test -s u60-install.sh
           test -s mwrt-*-installer.tar.gz
@@ -103,4 +106,4 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           tag="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
+          gh release create "$tag" --prerelease --title "U-WRT $tag" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
