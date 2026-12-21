@@ -1,5 +1,7 @@
 name: Build MU5250
 'on':
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       runner:
@@ -13,11 +15,11 @@ name: Build MU5250
         default: false
 permissions:
   contents: read
-concurrency: mwrt-build
+concurrency: mwrt-build-${{ github.event_name == 'release' && github.event.release.tag_name || 'stock' }}
 jobs:
   build:
-    if: github.repository == 'Primovist/mwrt-mu5250' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
-    runs-on: ${{ inputs.runner }}
+    if: github.repository == 'Primovist/mwrt-mu5250' && github.actor == github.repository_owner && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.release.tag_name == 'stock'))
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -28,8 +30,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh release download stock -R "$GITHUB_REPOSITORY" -p u60-fw.tar.gz -p u60-fw.tar.gz.sha256
-          sha256sum -c u60-fw.tar.gz.sha256
+          gh release download stock -R "$GITHUB_REPOSITORY" -p u60-fw.tar.gz
+          echo '8e1d3e97af6b86a5b9e1fe4785f568562a7828d9462d73d1d0c09d73b2ea7fce  u60-fw.tar.gz' | sha256sum -c -
       - name: Import WCN7850 files
         run: |
           git rev-parse HEAD | tee "$RUNNER_TEMP/source.txt"
@@ -84,4 +86,4 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           tag="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
+          gh release create "$tag" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
