@@ -1,4 +1,4 @@
-name: Build MU5250
+name: Build U60 Pro
 'on':
   push:
     branches: [main]
@@ -21,7 +21,7 @@ permissions:
 concurrency: mwrt-build-${{ github.event_name == 'release' && github.event.release.tag_name || 'stock' }}
 jobs:
   build:
-    if: github.repository == 'Primovist/mwrt-mu5250' && github.actor == github.repository_owner && ((github.event_name == 'push' && github.event.head_commit.message == 'Build U-WRT and validate service startup links') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.release.tag_name == 'stock'))
+    if: github.repository == 'Primovist/mwrt-mu5250' && github.actor == github.repository_owner && ((github.event_name == 'push' && github.event.head_commit.message == 'Build U60 Pro and validate service startup links') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && github.event.release.tag_name == 'stock'))
     runs-on: ${{ inputs.runner || 'ubuntu-24.04-arm' }}
     timeout-minutes: 360
     steps:
@@ -40,18 +40,21 @@ jobs:
         run: |
           git rev-parse HEAD | tee "$RUNNER_TEMP/source.txt"
           bash scripts/extract-stock-firmware.sh --from-archive "$RUNNER_TEMP/u60-fw.tar.gz"
-      - name: Apply U-WRT labels and boot services
-        run: python3 ci/uwrt.py
       - name: Prepare hosted runner
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/chromium /opt/microsoft /opt/google
           sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y build-essential clang lld llvm flex bison gawk gettext git curl wget rsync unzip xz-utils file python3 python3-distutils-extra python3-setuptools libncurses-dev libssl-dev zlib1g-dev swig libelf-dev bc cpio liblz4-tool zstd device-tree-compiler squashfs-tools python3-cryptography
+          sudo apt-get install -y build-essential clang lld llvm flex bison gawk gettext git curl wget rsync unzip xz-utils file python3 python3-distutils-extra python3-setuptools libncurses-dev libssl-dev zlib1g-dev swig libelf-dev bc cpio liblz4-tool zstd device-tree-compiler squashfs-tools python3-cryptography python3-pil fonts-noto-cjk
           sudo apt-get clean
           df -h .
           if (( $(df -BG --output=avail . | tail -1 | tr -dc 0-9) < 60 )); then
             echo "::warning::Less than 60 GiB available. Build may exhaust disk."
           fi
+      - name: Apply U60 Pro labels and boot services
+        run: |
+          /usr/bin/python3 ci/uwrt.py
+          sh -n boot-dual-slot/u60-install.sh.in
+          node --check rootfs-overlay/www/u60/app.js
       - uses: actions/setup-go@v6
         with:
           go-version: '1.26.x'
@@ -106,4 +109,4 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           tag="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" --prerelease --title "U-WRT $tag" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
+          gh release create "$tag" --prerelease --title "U60 Pro $tag" --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
