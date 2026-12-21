@@ -23,21 +23,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Download encrypted stock archive
+      - name: Download and verify stock archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          gh release download stock -R "$GITHUB_REPOSITORY" -p u60-fw.tar.gz.gpg
-      - name: Decrypt and verify input
-        env:
-          KEY: ${{ secrets.MWRT_KEY }}
-          DIGEST: ${{ secrets.MWRT_SHA256 }}
-        run: |
-          cd "$RUNNER_TEMP"
-          test -n "$KEY" && test -n "$DIGEST" || exit 1
-          gpg --s2k-count 65011712 --no-autostart --no-symkey-cache --batch --pinentry-mode loopback --passphrase-fd 0 --output u60-fw.tar.gz --decrypt u60-fw.tar.gz.gpg <<< "$KEY"
-          echo "$DIGEST  u60-fw.tar.gz" | sha256sum -c -
+          gh release download stock -R "$GITHUB_REPOSITORY" -p u60-fw.tar.gz -p u60-fw.tar.gz.sha256
+          sha256sum -c u60-fw.tar.gz.sha256
       - name: Import WCN7850 files
         run: |
           git rev-parse HEAD | tee "$RUNNER_TEMP/source.txt"
@@ -61,35 +53,22 @@ jobs:
       - name: Compile and package
         if: ${{ !inputs.preflight }}
         run: |
-          bash scripts/build-from-source.sh > "$RUNNER_TEMP/build.log" 2>&1 || { echo "::error::Build failed. See encrypted log."; exit 1; }
+          bash scripts/build-from-source.sh
           cd release
           test -s u60-install.sh
           test -s mwrt-*-installer.tar.gz
-          sha256sum u60-install.sh mwrt-*-installer.tar.gz > SHA256SUMS
           cp "$RUNNER_TEMP/source.txt" .
-      - name: Encrypt installer or failure log
-        if: ${{ !cancelled() && !inputs.preflight }}
-        env:
-          KEY: ${{ secrets.MWRT_KEY }}
-        run: |
-          test -n "$KEY"
-          if [[ "${{ job.status }}" == success ]]; then
-            cd release
-            tar czf "$RUNNER_TEMP/installer.tar.gz" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
-            input="$RUNNER_TEMP/installer.tar.gz"
-          else
-            input="$RUNNER_TEMP/build.log"
-            test -f "$input" || exit 0
-          fi
-          gpg --s2k-count 65011712 --no-autostart --no-symkey-cache --batch --pinentry-mode loopback --passphrase-fd 0 --cipher-algo AES256 --symmetric -o "$input.gpg" "$input" <<< "$KEY"
+          sha256sum u60-install.sh mwrt-*-installer.tar.gz source.txt > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && !inputs.preflight }}
+        if: ${{ !inputs.preflight }}
         with:
-          name: encrypted
+          name: installer
           retention-days: 2
           path: |
-            ${{ runner.temp }}/installer.tar.gz.gpg
-            ${{ runner.temp }}/build.log.gpg
+            release/u60-install.sh
+            release/mwrt-*-installer.tar.gz
+            release/SHA256SUMS
+            release/source.txt
   publish:
     needs: build
     if: ${{ !inputs.preflight }}
@@ -99,10 +78,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: encrypted
+          name: installer
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum installer.tar.gz.gpg > SHA256SUMS
+          sha256sum -c SHA256SUMS
           tag="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $GITHUB_SHA" installer.tar.gz.gpg SHA256SUMS
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
