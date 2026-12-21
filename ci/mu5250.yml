@@ -1,0 +1,90 @@
+name: Build MU5250
+'on':
+  workflow_dispatch:
+    inputs:
+      runner:
+        type: choice
+        options: [ubuntu-24.04-arm, ubuntu-24.04]
+        default: ubuntu-24.04-arm
+        required: true
+      preflight:
+        description: Check firmware and disk only
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: mwrt-build
+jobs:
+  build:
+    if: github.repository == 'Primovist/mwrt-firmware' && github.event.repository.private
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Primovist/mwrt-mu5250
+          ref: main
+          persist-credentials: false
+      - name: Verify private stock archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release download stock -R "$GITHUB_REPOSITORY" -p u60-fw.tar.gz -p u60-fw.tar.gz.sha256
+          sha256sum -c u60-fw.tar.gz.sha256
+      - name: Import WCN7850 files
+        run: |
+          git rev-parse HEAD | tee "$RUNNER_TEMP/source.txt"
+          bash scripts/extract-stock-firmware.sh --from-archive "$RUNNER_TEMP/u60-fw.tar.gz"
+      - name: Prepare hosted runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost /usr/local/share/chromium /opt/microsoft /opt/google
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y build-essential clang lld llvm flex bison gawk gettext git curl wget rsync unzip xz-utils file python3 python3-distutils-extra python3-setuptools libncurses-dev libssl-dev zlib1g-dev swig golang-go libelf-dev bc cpio liblz4-tool zstd device-tree-compiler squashfs-tools python3-cryptography
+          sudo apt-get clean
+          df -h .
+          if (( $(df -BG --output=avail . | tail -1 | tr -dc 0-9) < 60 )); then
+            echo "::warning::Less than 60 GiB available. Build may exhaust disk."
+          fi
+      - uses: actions/cache@v4
+        if: ${{ !inputs.preflight }}
+        with:
+          path: build/cache/dl
+          key: mwrt-dl-${{ runner.arch }}-${{ hashFiles('scripts/build-from-source.sh','configs/**') }}
+          restore-keys: mwrt-dl-${{ runner.arch }}-
+      - name: Compile and package
+        if: ${{ !inputs.preflight }}
+        run: |
+          bash scripts/build-from-source.sh
+          cd release
+          test -s u60-install.sh
+          test -s mwrt-*-installer.tar.gz
+          sha256sum u60-install.sh mwrt-*-installer.tar.gz > SHA256SUMS
+          cp "$RUNNER_TEMP/source.txt" .
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.preflight }}
+        with:
+          name: installer
+          retention-days: 2
+          path: |
+            release/u60-install.sh
+            release/mwrt-*-installer.tar.gz
+            release/SHA256SUMS
+            release/source.txt
+  publish:
+    needs: build
+    if: ${{ !inputs.preflight }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
+          sha256sum -c SHA256SUMS
+          tag="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --notes "Primovist/mwrt-mu5250 @ $(cat source.txt)" u60-install.sh mwrt-*-installer.tar.gz SHA256SUMS source.txt
