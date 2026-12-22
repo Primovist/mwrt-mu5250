@@ -50,7 +50,7 @@ jobs:
           if (( $(df -BG --output=avail . | tail -1 | tr -dc 0-9) < 60 )); then
             echo "::warning::Less than 60 GiB available. Build may exhaust disk."
           fi
-      - name: Lowercase mwrt display name and check boot services
+      - name: Lowercase mwrt display name and prepare startup links
         run: |
           /usr/bin/python3 ci/uwrt.py
           sh -n boot-dual-slot/u60-install.sh.in
