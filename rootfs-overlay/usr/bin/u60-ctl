@@ -20,6 +20,10 @@ const SMS_ARCH_FILE = `${STATE_DIR}/sms-archive.json`;
 const SMS_ARCH_LOCK = `${TMP_DIR}/u60-sms-archive.lock`;
 const DISM_FILE     = `${STATE_DIR}/dismissed_notifs.dat`;
 const APN_CFG       = `${STATE_DIR}/apn-cfg.json`;
+const CHG_LIMIT_FILE = `${STATE_DIR}/charge_limit`;
+const CHG_LIMIT_MIN = 50;
+const CHG_LIMIT_MAX = 95;
+const CHG_LIMIT_DEFAULT = 80;
 const PLMN_JOB      = '/tmp/u60-plmn-select.json';
 const PLMN_SCAN_LOCK = '/tmp/u60-plmn-scanning';
 const RAT_USER_SET   = '/data/openwrt-custom/state/nas-mode-user-set';
@@ -1097,6 +1101,15 @@ function parse_chg_policy_val(raw) {
 	return 0;
 }
 
+function get_saved_chg_limit() {
+	let raw = fs.readfile(CHG_LIMIT_FILE);
+	if (raw != null) {
+		let v = int(trim(raw), 10);
+		if (v >= CHG_LIMIT_MIN && v <= CHG_LIMIT_MAX) return v;
+	}
+	return CHG_LIMIT_DEFAULT;
+}
+
 function get_saved_chg_policy() {
 	let raw = fs.readfile('/data/openwrt-custom/state/charge_policy');
 	if (raw != null) return parse_chg_policy_val(raw);
@@ -1134,10 +1147,10 @@ function apply_chg_policy_hw(pol) {
 	}
 
 	if (pol == 1) {
-		let has_zte_fg = fs.access('/sys/class/power/zte_power/battery_zte/fake_ratio');
+		let chg_lim = get_saved_chg_limit();
 		let cap = int(trim(fs.readfile('/sys/class/power_supply/battery/capacity') || fs.readfile('/data/openwrt-custom/state/last_battery_pct') || '100'), 10);
 		if (fs.access(rchg_p) && fs.access(rcur_p)) {
-			if (has_zte_fg ? (cap == 80) : (cap >= 80)) {
+			if (cap >= chg_lim) {
 				fs.writefile(rcur_p, '0\n');
 				fs.writefile(rchg_p, '1\n');
 			} else {
@@ -1793,6 +1806,72 @@ if (cmd == 'signaling') {
 	}
 	lock.close();
 	print(sprintf('%J\n', { ok: true, mode, apn, pdp_type: pdp, auth, username, has_password: length(password) > 0, apply, profile_sync: plan.status }));
+} else if (cmd == 'modem-bands') {
+	let st = safe_json(fs.readfile(STATE_JSON) || sh('/usr/sbin/u60-modemd --once') || '', {});
+	let m = st.modem || {};
+	let caps_p = '/tmp/run/u60-band-caps.json';
+	let caps = safe_json(fs.readfile(caps_p) || '', null);
+	let csv_to_arr = function(csv, max_b) {
+		let arr = [];
+		for (let tok in split('' + (csv || ''), /[^0-9]+/)) {
+			if (!tok) continue;
+			let n = int(tok, 10);
+			if (n >= 1 && n <= max_b && index(arr, n) < 0)
+				push(arr, n);
+		}
+		sort(arr, (a, b) => a - b);
+		return arr;
+	};
+	if (!caps || !caps.lte_band_caps || !caps.nr_band_caps) {
+		let qlock = fs.open('/tmp/run/u60-qmi.lock', 'w', 0600);
+		if (qlock) qlock.lock('x');
+		let dms_raw = sh('qmicli -d qrtr://3 --dms-get-band-capabilities');
+		if (qlock) qlock.close();
+		let parse_dms = function(raw_str, pfx_re, max_b) {
+			if (!raw_str) return '';
+			let nums = [];
+			for (let tok in split(lc(raw_str), /[,;\s]+/)) {
+				tok = trim(tok);
+				if (!tok) continue;
+				let mm = match(tok, pfx_re);
+				if (!mm) continue;
+				let bn = int(mm[2], 10);
+				if (bn >= 1 && bn <= max_b && index(nums, bn) < 0)
+					push(nums, bn);
+			}
+			sort(nums, (a, b) => a - b);
+			return join(',', map(nums, (n) => '' + n));
+		};
+		let mlte = match(dms_raw, /LTE bands \(extended\):\s*'([^']+)'/) ||
+		           match(dms_raw, /LTE bands:\s*'([^']+)'/);
+		let mnr  = match(dms_raw, /NR5G bands:\s*'([^']+)'/);
+		let lte_csv = mlte ? parse_dms(mlte[1], /^(eutran-)?([1-9][0-9]{0,2})$/, 256) : '';
+		let nr_csv  = mnr  ? parse_dms(mnr[1],  /^(nr5g-)?([1-9][0-9]{0,2})$/, 512)  : '';
+		if (lte_csv != '' || nr_csv != '') {
+			caps = { lte_band_caps: lte_csv, nr_band_caps: nr_csv, ts: time() };
+			fs.mkdir('/tmp/run');
+			fs.writefile(caps_p + '.tmp', sprintf('%J\n', caps));
+			fs.rename(caps_p + '.tmp', caps_p);
+		}
+	}
+	let lte_caps_csv = (caps && caps.lte_band_caps) || m.lte_band_caps || '';
+	let nr_caps_csv  = (caps && caps.nr_band_caps)  || m.nr_band_caps  || '';
+	print(sprintf('%J\n', {
+		ok: true,
+		lte_caps: csv_to_arr(lte_caps_csv, 256),
+		nr_caps: csv_to_arr(nr_caps_csv, 512),
+		lte_band_caps: lte_caps_csv,
+		nr_band_caps: nr_caps_csv,
+		lte_bands: m.lte_bands || '',
+		nr_sa_bands: m.nr_sa_bands || '',
+		nr_nsa_bands: m.nr_nsa_bands || ''
+	}));
+} else if (cmd == 'power') {
+	let st = safe_json(fs.readfile(STATE_JSON) || sh('/usr/sbin/u60-modemd --once') || '', {});
+	let p = st.power || {};
+	if (p.battery_power_w == null && p.bat_power_w != null)
+		p.battery_power_w = p.bat_power_w;
+	print(sprintf('%J\n', { ok: true, ...p }));
 } else if (cmd == 'set-bands') {
 	let lte = replace(ARGV[1] || 'keep', /[^0-9,a-zA-Z_-]/g, '');
 	let sa  = replace(ARGV[2] || 'keep', /[^0-9,a-zA-Z_-]/g, '');
@@ -3155,6 +3234,34 @@ if (cmd == 'signaling') {
 	// Delegate all Type-C PR_Swap/DR_Swap, SY6998 online_mbb & UDC transitions exclusively
 	// to u60-modemd's single-owner state machine so CLI calls never race with daemon ticks.
 	print(sprintf('%J\n', { ok: true, rev_chg_mode: m }));
+} else if (cmd == 'charge-limit') {
+	let sub = lc(trim('' + (ARGV[1] ?? 'status')));
+	if (sub == '' || sub == 'status' || sub == 'get') {
+		print(sprintf('%J\n', {
+			ok: true,
+			chg_limit: get_saved_chg_limit()
+		}));
+	} else {
+		let lim = int(sub, 10);
+		if (lim < CHG_LIMIT_MIN || lim > CHG_LIMIT_MAX) {
+			print(sprintf('%J\n', {
+				ok: false,
+				error: 'invalid_limit',
+				chg_limit: get_saved_chg_limit()
+			}));
+		} else {
+			fs.mkdir('/data/openwrt-custom/state');
+			let saved = fs.writefile('/data/openwrt-custom/state/charge_limit', `${lim}\n`) != null;
+			let pol = get_saved_chg_policy();
+			let hw_ok = (pol == 1) ? apply_chg_policy_hw(pol) : true;
+			trigger_slow_refresh();
+			print(sprintf('%J\n', {
+				ok: saved && hw_ok,
+				chg_limit: lim,
+				chg_policy: pol
+			}));
+		}
+	}
 } else if (cmd == 'charge-policy') {
 	let sub = lc(trim('' + (ARGV[1] ?? 'status')));
 	if (sub == 'status' || sub == 'get') {
@@ -3167,6 +3274,7 @@ if (cmd == 'signaling') {
 			ok: true,
 			chg_policy: pol,
 			charge_policy: pol,
+			chg_limit: get_saved_chg_limit(),
 			chg_suspend: (pol == 2),
 			charge_suspend: (pol == 2),
 			zte_customer_mode: cm,
@@ -3184,6 +3292,7 @@ if (cmd == 'signaling') {
 			ok: saved && hw_ok,
 			chg_policy: pol,
 			charge_policy: pol,
+			chg_limit: get_saved_chg_limit(),
 			chg_suspend: (pol == 2),
 			charge_suspend: (pol == 2)
 		}));
@@ -3305,6 +3414,15 @@ if (cmd == 'signaling') {
 	}
 	spawn_detached(`/usr/sbin/u60-wifi-mgr set-channel ${band} ${ch}`, '/tmp/u60-wifi-chan.log');
 	print(sprintf('%J\n', { ok: true, band, channel: ch }));
+} else if (cmd == 'wifi-set-htmode') {
+	let band = replace(lc(trim('' + (ARGV[1] || '5g'))), /[^0-9a-z]/g, '');
+	let ht = replace(uc(trim('' + (ARGV[2] || ''))), /[^0-9A-Z]/g, '');
+	if ((band != '2g' && band != '5g' && band != '6g') || !ht) {
+		print('{"ok":false,"error":"invalid_htmode"}\n');
+		exit(1);
+	}
+	spawn_detached(`/usr/sbin/u60-wifi-mgr set-htmode ${band} ${ht}`, '/tmp/u60-wifi-chan.log');
+	print(sprintf('%J\n', { ok: true, band, htmode: ht }));
 } else if (cmd == 'wifi-rep-scan') {
 	spawn_detached('flock -n /tmp/u60-rep-scan.flock sh -c "rm -f /tmp/u60-rep-scan-done; /usr/sbin/u60-wifi-mgr scan > /tmp/u60-rep-scan.json.tmp && mv /tmp/u60-rep-scan.json.tmp /tmp/u60-rep-scan.json; echo 1 > /tmp/u60-rep-scan-done"', '/tmp/u60-rep-scan.log');
 	print('{"ok":true,"scanning":true}\n');

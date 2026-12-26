@@ -2894,7 +2894,10 @@ if (cmd == 'status') {
 		ctx.set('u60_wifi', sec, 'channel', '' + ch);
 	} else if (band == '5g') {
 		let cur_ht = ctx.get('u60_wifi', sec, 'htmode') || 'EHT80';
-		if (ch >= 149 && (cur_ht == 'EHT160' || cur_ht == 'HE160')) {
+		if (ch == 165 && cur_ht != 'EHT20') {
+			cur_ht = 'EHT20';
+			ctx.set('u60_wifi', sec, 'htmode', cur_ht);
+		} else if (ch >= 149 && (cur_ht == 'EHT160' || cur_ht == 'HE160')) {
 			cur_ht = 'EHT80';
 			ctx.set('u60_wifi', sec, 'htmode', cur_ht);
 		}
@@ -2912,6 +2915,52 @@ if (cmd == 'status') {
 		invalidate_wifi_status_cache(false);
 		fs.writefile('/tmp/.u60-force-slow', '1\n');
 		print(sprintf('%J\n', { ok: true, preset_only: true, band, channel: ch }));
+		exit(0);
+	}
+	let out = is_bg ? schedule_apply_bg(true) : (ensure_apply_lock(45) ? apply_wifi_checked() : { ok: false, error: 'wifi_apply_busy' });
+	fs.writefile('/tmp/.u60-force-slow', '1\n');
+	print(sprintf('%J\n', out));
+} else if (cmd == 'set-htmode') {
+	let band = lc(trim('' + (args[1] || '5g')));
+	let raw_ht = uc(trim('' + (args[2] || '')));
+	let bw_map = {
+		'20': 'EHT20', '40': 'EHT40', '80': 'EHT80', '160': 'EHT160', '320': 'EHT320',
+		'EHT20': 'EHT20', 'EHT40': 'EHT40', 'EHT80': 'EHT80', 'EHT160': 'EHT160', 'EHT320': 'EHT320'
+	};
+	let ht = bw_map[raw_ht] || '';
+	let valid = (band == '2g' && (ht == 'EHT20' || ht == 'EHT40')) ||
+	            (band == '5g' && (ht == 'EHT20' || ht == 'EHT40' || ht == 'EHT80' || ht == 'EHT160')) ||
+	            (band == '6g' && (ht == 'EHT80' || ht == 'EHT160' || ht == 'EHT320'));
+	if (!valid) {
+		print('{"ok":false,"error":"invalid band or htmode"}\n');
+		exit(1);
+	}
+	if (!is_bg && !ensure_apply_lock(45)) {
+		print('{"ok":false,"error":"wifi_apply_busy"}\n');
+		exit(1);
+	}
+	ensure_cfg_lock(10);
+	snapshot_wifi_backup();
+	let ctx = uci.cursor();
+	ctx.load('u60_wifi');
+	let sec = `radio_${band}`;
+	let cc = ctx.get('u60_wifi', 'global', 'country_code') || 'US';
+	ctx.set('u60_wifi', sec, 'htmode', ht);
+	if (band == '5g') {
+		let cur_ch = int(ctx.get('u60_wifi', sec, 'channel') || 36, 10);
+		if (cur_ch == 165 && ht != 'EHT20')
+			cur_ch = (ht == 'EHT160') ? 36 : 149;
+		cur_ch = normalize_5g_channel(cur_ch, ht, cc);
+		ctx.set('u60_wifi', sec, 'channel', '' + cur_ch);
+	}
+	ctx.commit('u60_wifi');
+	bump_cfg_stamp();
+	sh_rc('sync');
+	write_wifi_qr(load_cfg());
+	if (ctx.get('u60_wifi', sec, 'enabled') != '1') {
+		invalidate_wifi_status_cache(false);
+		fs.writefile('/tmp/.u60-force-slow', '1\n');
+		print(sprintf('%J\n', { ok: true, preset_only: true, band, htmode: ht }));
 		exit(0);
 	}
 	let out = is_bg ? schedule_apply_bg(true) : (ensure_apply_lock(45) ? apply_wifi_checked() : { ok: false, error: 'wifi_apply_busy' });

@@ -43,8 +43,8 @@ cleanup() {
 trap cleanup INT TERM
 
 log() {
-	logger -t u60-5g "$*" 2>/dev/null || :
-	printf '[u60-5g] %s\n' "$*" >&2
+	# procd already forwards stderr at daemon.err. Use it only if syslog fails.
+	logger -t u60-5g "$*" 2>/dev/null || printf '[u60-5g] %s\n' "$*" >&2
 }
 
 optimize_modem_once() {
@@ -928,7 +928,8 @@ while kill -0 "$QMI_PID" 2>/dev/null; do
 	# Case 1: Total WAN stall (or IPv4 bearer dead when IPv4 is active)
 	if { [ "$v4_need" = "1" ] && [ "$v4_ok" = "0" ] && { [ "$v6_need" = "0" ] || [ "$v6_ok" = "0" ]; }; } || \
 	   { [ "$v4_need" = "0" ] && [ "$v6_need" = "1" ] && [ "$v6_ok" = "0" ]; }; then
-		if [ "$post_rx" -gt "$cur_rx" ]; then
+		# Offloaded replies can arrive while probes run without advancing rmnet RX.
+		if [ "$post_rx" -gt "$cur_rx" ] || [ "$prev_hw_rx" -gt "$cur_hw_rx" ]; then
 			idle_ticks=0
 			stall_strikes=0
 			continue
@@ -940,7 +941,10 @@ while kill -0 "$QMI_PID" 2>/dev/null; do
 			_wake_ok=0
 			[ "$v4_need" = "1" ] && run_direct_ping -4 -I rmnet_data0 -c 1 -W 1 223.5.5.5 >/dev/null 2>&1 && _wake_ok=1
 			[ "$_wake_ok" = "0" ] && [ "$v6_need" = "1" ] && run_direct_ping -6 -I rmnet_data0 -c 1 -W 1 2400:3200::1 >/dev/null 2>&1 && _wake_ok=1
-			if [ "$_wake_ok" = "0" ]; then
+			# Recheck both paths after the wake delay and the final ping.
+			prev_rx="$(cat /sys/class/net/rmnet_data0/statistics/rx_packets 2>/dev/null || echo "$post_rx")"
+			prev_hw_rx="$(read_wdi3_dl_pkts)"
+			if [ "$_wake_ok" = "0" ] && [ "$prev_rx" -le "$cur_rx" ] && [ "$prev_hw_rx" -le "$cur_hw_rx" ]; then
 				recycle_qmi_session "Confirmed post-idle cellular PDU tunnel stall; recycling u60-qmi-wwan immediately"
 			fi
 			idle_ticks=0
