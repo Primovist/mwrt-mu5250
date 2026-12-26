@@ -5258,7 +5258,39 @@
  		goto err_fallback;
  	}
  
-@@ -6749,6 +6773,8 @@
+@@ -6265,8 +6289,30 @@
+ 		 * hence do set key for all link STAs which are active.
+ 		 */
+ 		if (sta->mlo) {
++			/* U60_ATH12K_MLO_SET_KEY_ASSOC_FIRST */
++			u8 ordered_links[IEEE80211_MLD_MAX_NUM_LINKS];
++			int n_links = 0, lidx;
++
+ 			links = ahsta->links_map;
+-			for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
++			if (links & BIT(ahsta->assoc_link_id)) {
++				unsigned long partner_links =
++					links & ~BIT(ahsta->assoc_link_id);
++
++				if (cmd == SET_KEY)
++					ordered_links[n_links++] = ahsta->assoc_link_id;
++				for_each_set_bit(link_id, &partner_links,
++						 IEEE80211_MLD_MAX_NUM_LINKS)
++					ordered_links[n_links++] = link_id;
++				if (cmd != SET_KEY)
++					ordered_links[n_links++] = ahsta->assoc_link_id;
++			} else {
++				for_each_set_bit(link_id, &links,
++						 IEEE80211_MLD_MAX_NUM_LINKS)
++					ordered_links[n_links++] = link_id;
++			}
++
++			for (lidx = 0; lidx < n_links; lidx++) {
++				link_id = ordered_links[lidx];
+ 				arvif = wiphy_dereference(hw->wiphy,
+ 							  ahvif->link[link_id]);
+ 				arsta = wiphy_dereference(hw->wiphy,
+@@ -6749,6 +6795,8 @@
  	lockdep_assert_wiphy(wiphy);
  
  	arsta = container_of(wk, struct ath12k_link_sta, update_wk);
@@ -5267,7 +5299,7 @@
  	sta = ath12k_ahsta_to_sta(arsta->ahsta);
  	arvif = arsta->arvif;
  	vif = ath12k_ahvif_to_vif(arvif->ahvif);
-@@ -6992,7 +7018,9 @@
+@@ -6992,7 +7040,9 @@
  	if (arvif->ahvif->vdev_type == WMI_VDEV_TYPE_STA && !sta->tdls)
  		return;
  
@@ -5278,7 +5310,7 @@
  
  	if (arvif->num_stations) {
  		arvif->num_stations--;
-@@ -7017,7 +7045,8 @@
+@@ -7017,7 +7067,8 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -5288,7 +5320,7 @@
  
  	spin_lock_bh(&dp->dp_lock);
  
-@@ -7105,6 +7134,62 @@
+@@ -7105,6 +7156,62 @@
  	return 0;
  }
  
@@ -5351,7 +5383,7 @@
  static int ath12k_mac_station_remove(struct ath12k *ar,
  				     struct ath12k_link_vif *arvif,
  				     struct ath12k_link_sta *arsta)
-@@ -7129,6 +7214,9 @@
+@@ -7129,6 +7236,9 @@
  	if (sta->mlo)
  		return ret;
  
@@ -5361,7 +5393,7 @@
  	ath12k_dp_peer_cleanup(ar, arvif->vdev_id, arsta->addr);
  
  	ret = ath12k_peer_delete(ar, arvif->vdev_id, arsta->addr);
-@@ -7139,13 +7227,14 @@
+@@ -7139,13 +7249,14 @@
  		ath12k_dbg(ar->ab, ATH12K_DBG_MAC, "Removed peer: %pM for VDEV: %d\n",
  			   arsta->addr, arvif->vdev_id);
  
@@ -5378,7 +5410,7 @@
  		ath12k_link_sta_rhash_delete(ar->ab, arsta);
  
  	spin_unlock_bh(&ar->ab->base_lock);
-@@ -7170,6 +7259,9 @@
+@@ -7170,6 +7281,9 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -5388,7 +5420,7 @@
  	ret = ath12k_mac_inc_num_stations(arvif, arsta);
  	if (ret) {
  		ath12k_warn(ab, "refusing to associate station: too many connected already (%d)\n",
-@@ -7361,6 +7453,10 @@
+@@ -7361,6 +7475,10 @@
  	ath12k_dbg(ab, ATH12K_DBG_MAC, "mac handle link %u sta %pM state %d -> %d\n",
  		   arsta->link_id, arsta->addr, old_state, new_state);
  
@@ -5399,7 +5431,7 @@
  	/* IEEE80211_STA_NONE -> IEEE80211_STA_NOTEXIST: Remove the station
  	 * from driver
  	 */
-@@ -7422,7 +7518,8 @@
+@@ -7422,7 +7540,8 @@
  	 */
  	} else if (old_state == IEEE80211_STA_AUTHORIZED &&
  		   new_state == IEEE80211_STA_ASSOC) {
@@ -5409,7 +5441,7 @@
  
  	/* IEEE80211_STA_ASSOC -> IEEE80211_STA_AUTH: disassoc peer connected to
  	 * AP/mesh/ADHOC vif type.
-@@ -7763,6 +7860,41 @@
+@@ -7763,6 +7882,41 @@
  	return 0;
  }
  
@@ -5451,7 +5483,84 @@
  int ath12k_mac_op_sta_state(struct ieee80211_hw *hw,
  			    struct ieee80211_vif *vif,
  			    struct ieee80211_sta *sta,
-@@ -7894,29 +8026,41 @@
+@@ -7796,14 +7950,38 @@
+ 	 */
+ 	if (old_state == IEEE80211_STA_NOTEXIST &&
+ 	    new_state == IEEE80211_STA_NONE) {
++		/* U60_ATH12K_MLO_RECONFIG_STA_INIT */
++		u8 prev_assoc_link_id = ahsta->assoc_link_id;
++		bool had_prev_links = ahsta->links_map != 0;
++
++		if (had_prev_links) {
++			unsigned long old_map = ahsta->links_map;
++			u8 old_lid;
++
++			for_each_set_bit(old_lid, &old_map,
++					 IEEE80211_MLD_MAX_NUM_LINKS) {
++				struct ath12k_link_sta *old_arsta;
++
++				old_arsta = wiphy_dereference(hw->wiphy,
++							      ahsta->link[old_lid]);
++				if (!old_arsta)
++					continue;
++				wiphy_work_cancel(hw->wiphy, &old_arsta->update_wk);
++				if (old_arsta != &ahsta->deflink)
++					kfree(old_arsta);
++			}
++		}
++		if (sta->mlo && had_prev_links &&
++		    (sta->valid_links & BIT(prev_assoc_link_id)))
++			link_id = prev_assoc_link_id;
++
+ 		memset(ahsta, 0, sizeof(*ahsta));
+ 		ahsta->free_logical_link_idx_map = U16_MAX;
+ 
+ 		arsta = &ahsta->deflink;
+ 
+ 		/* ML sta */
+-		if (sta->mlo && !ahsta->links_map &&
+-		    (hweight16(sta->valid_links) == 1)) {
++		if (sta->mlo && !ahsta->links_map && sta->valid_links) {
+ 			if (ah->host_alloc_ml_id) {
+ 				ahsta->ml_peer_id = ath12k_peer_ml_alloc(ah);
+ 				if (ahsta->ml_peer_id == ATH12K_MLO_PEER_ID_INVALID) {
+@@ -7861,6 +8039,35 @@
+ 
+ 			arsta->is_assoc_link = true;
+ 			ahsta->assoc_link_id = link_id;
++
++			/* U60_ATH12K_MLO_RECONFIG_PARTNER_ASSIGN */
++			if (hweight16(sta->valid_links) > 1) {
++				unsigned long extra_links = sta->valid_links & ~BIT(link_id);
++				u8 extra_lid;
++
++				for_each_set_bit(extra_lid, &extra_links,
++						 IEEE80211_MLD_MAX_NUM_LINKS) {
++					struct ath12k_link_vif *extra_arvif;
++					struct ath12k_link_sta *extra_arsta;
++
++					extra_arvif = wiphy_dereference(hw->wiphy,
++									ahvif->link[extra_lid]);
++					if (!extra_arvif || !extra_arvif->is_created)
++						continue;
++					extra_arsta = kmalloc_obj(*extra_arsta);
++					if (!extra_arsta) {
++						ret = -ENOMEM;
++						goto free_unassign_link;
++					}
++					ret = ath12k_mac_assign_link_sta(ah, ahsta,
++									 extra_arsta, ahvif,
++									 extra_lid);
++					if (ret) {
++						kfree(extra_arsta);
++						goto free_unassign_link;
++					}
++				}
++			}
+ 		}
+ 	}
+ 
+@@ -7894,29 +8101,82 @@
  	}
  
  	/* Handle all the other state transitions in generic way */
@@ -5463,14 +5572,35 @@
 -		if (WARN_ON(!arvif || !arsta))
 -			continue;
 +	/* U60_ATH12K_STA_STATE_ROLLBACK_CALL */
++	/* U60_ATH12K_MLO_ASSOC_LINK_FIRST */
 +	{
++		u8 ordered_links[IEEE80211_MLD_MAX_NUM_LINKS];
 +		unsigned long added_links = 0;
++		int n_links = 0, lidx;
++
++		valid_links = ahsta->links_map;
++		if (sta->mlo && (valid_links & BIT(ahsta->assoc_link_id))) {
++			unsigned long partner_links =
++				valid_links & ~BIT(ahsta->assoc_link_id);
++
++			if (new_state >= old_state)
++				ordered_links[n_links++] = ahsta->assoc_link_id;
++			for_each_set_bit(link_id, &partner_links,
++					 IEEE80211_MLD_MAX_NUM_LINKS)
++				ordered_links[n_links++] = link_id;
++			if (new_state < old_state)
++				ordered_links[n_links++] = ahsta->assoc_link_id;
++		} else {
++			for_each_set_bit(link_id, &valid_links,
++					 IEEE80211_MLD_MAX_NUM_LINKS)
++				ordered_links[n_links++] = link_id;
++		}
  
 -		/* vdev might be in deleted */
 -		if (WARN_ON(!arvif->ar))
 -			continue;
-+		valid_links = ahsta->links_map;
-+		for_each_set_bit(link_id, &valid_links, IEEE80211_MLD_MAX_NUM_LINKS) {
++		for (lidx = 0; lidx < n_links; lidx++) {
++			link_id = ordered_links[lidx];
 +			arvif = wiphy_dereference(hw->wiphy, ahvif->link[link_id]);
 +			arsta = wiphy_dereference(hw->wiphy, ahsta->link[link_id]);
 +			/* some assumptions went wrong! */
@@ -5485,7 +5615,11 @@
 +			/* vdev might be in deleted */
 +			if (WARN_ON(!arvif->ar))
 +				continue;
-+
+ 
+-			if (old_state == IEEE80211_STA_NOTEXIST &&
+-			    new_state == IEEE80211_STA_NONE)
+-				goto free_unassign_link;
+-			else
 +			ret = ath12k_mac_handle_link_sta_state(hw, arvif, arsta,
 +							       old_state, new_state);
 +			if (ret) {
@@ -5497,21 +5631,38 @@
 +					ath12k_mac_u60_rollback_link_stas(ah, ahvif, ahsta,
 +									  added_links);
 +					goto free_unassign_link;
-+				} else {
-+					goto exit;
 +				}
++				if (old_state == IEEE80211_STA_AUTH &&
++				    new_state == IEEE80211_STA_ASSOC &&
++				    added_links &&
++				    (vif->type == NL80211_IFTYPE_AP ||
++				     vif->type == NL80211_IFTYPE_MESH_POINT ||
++				     vif->type == NL80211_IFTYPE_ADHOC)) {
++					u8 rb_lid;
++
++					for_each_set_bit(rb_lid, &added_links,
++							 IEEE80211_MLD_MAX_NUM_LINKS) {
++						struct ath12k_link_vif *rb_vif;
++						struct ath12k_link_sta *rb_sta;
++
++						rb_vif = wiphy_dereference(hw->wiphy,
++									   ahvif->link[rb_lid]);
++						rb_sta = wiphy_dereference(hw->wiphy,
++									   ahsta->link[rb_lid]);
++						if (rb_vif && rb_sta && rb_vif->ar)
++							ath12k_mac_station_disassoc(rb_vif->ar,
++										    rb_vif,
++										    rb_sta);
++					}
++				}
+ 				goto exit;
 +			}
- 
- 			if (old_state == IEEE80211_STA_NOTEXIST &&
- 			    new_state == IEEE80211_STA_NONE)
--				goto free_unassign_link;
--			else
--				goto exit;
-+				added_links |= BIT(link_id);
++
++			added_links |= BIT(link_id);
  		}
  	}
  
-@@ -7951,6 +8095,9 @@
+@@ -7951,11 +8211,17 @@
  		ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
  	}
  
@@ -5521,7 +5672,16 @@
  	ret = 0;
  	goto exit;
  
-@@ -8221,29 +8368,37 @@
+ free_unassign_link:
+-	ath12k_mac_free_unassign_link_sta(ah, ahsta, link_id);
++	/* U60_ATH12K_MLO_FREE_ALL_ASSIGNED_LINKS */
++	valid_links = ahsta->links_map;
++	for_each_set_bit(i, &valid_links, IEEE80211_MLD_MAX_NUM_LINKS)
++		ath12k_mac_free_unassign_link_sta(ah, ahsta, i);
+ peer_delete:
+ 	ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
+ ml_peer_id_clear:
+@@ -8221,29 +8487,37 @@
  	if (WARN_ON(ahsta->links_map == 0))
  		return -EINVAL;
  
@@ -5578,7 +5738,7 @@
  		}
  	}
  
-@@ -9619,6 +9774,18 @@
+@@ -9619,6 +9893,18 @@
  		if (link != IEEE80211_LINK_UNSPECIFIED)
  			return link;
  
@@ -5597,7 +5757,7 @@
  		return ahvif->deflink.link_id;
  	}
  
-@@ -9934,6 +10101,10 @@
+@@ -9934,6 +10220,10 @@
  		return -EINVAL;
  	}
  
@@ -5608,7 +5768,7 @@
  	for_each_ar(ah, ar, i) {
  		ret = ath12k_mac_start(ar);
  		if (ret) {
-@@ -10085,6 +10256,12 @@
+@@ -10085,6 +10375,12 @@
  	for_each_ar(ah, ar, i)
  		ath12k_mac_stop(ar);
  
@@ -5621,7 +5781,7 @@
  	mutex_unlock(&ah->hw_mutex);
  }
  EXPORT_SYMBOL(ath12k_mac_op_stop);
-@@ -10205,12 +10382,33 @@
+@@ -10205,12 +10501,33 @@
  	return 0;
  }
  
@@ -5656,7 +5816,7 @@
  	u32 param_id, param_value;
  	int ret;
  
-@@ -10221,6 +10419,23 @@
+@@ -10221,6 +10538,23 @@
  					IEEE80211_OFFLOAD_DECAP_ENABLED |
  					IEEE80211_OFFLOAD_ENCAP_MCAST |
  					IEEE80211_OFFLOAD_ENCAP_4ADDR);
@@ -5680,7 +5840,7 @@
  
  	if (vif->offload_flags & IEEE80211_OFFLOAD_ENCAP_ENABLED)
  		ahvif->dp_vif.tx_encap_type = ATH12K_HW_TXRX_ETHERNET;
-@@ -10256,6 +10471,9 @@
+@@ -10256,6 +10590,9 @@
  			    arvif->vdev_id, ret);
  		vif->offload_flags &= ~IEEE80211_OFFLOAD_DECAP_ENABLED;
  	}
@@ -5690,7 +5850,7 @@
  }
  
  void ath12k_mac_op_update_vif_offload(struct ieee80211_hw *hw,
-@@ -10268,7 +10486,10 @@
+@@ -10268,7 +10605,10 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -5701,7 +5861,7 @@
  		links = vif->valid_links;
  		for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
  			arvif = wiphy_dereference(hw->wiphy, ahvif->link[link_id]);
-@@ -10276,9 +10497,11 @@
+@@ -10276,9 +10616,11 @@
  				continue;
  
  			ath12k_mac_update_vif_offload(arvif);
@@ -5714,7 +5874,7 @@
  	}
  
  	ath12k_mac_update_vif_offload(&ahvif->deflink);
-@@ -10899,6 +11122,8 @@
+@@ -10899,6 +11241,8 @@
  	vif->driver_flags |= IEEE80211_VIF_SUPPORTS_UAPSD;
  
  	ath12k_mac_determine_vdev_type(vif, ahvif);
@@ -5723,7 +5883,7 @@
  
  	for_each_ar(ah, ar, i) {
  		if (!ath12k_wmi_supports_6ghz_cc_ext(ar))
-@@ -10956,6 +11181,9 @@
+@@ -10956,6 +11300,9 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -5733,7 +5893,7 @@
  	reinit_completion(&ar->vdev_delete_done);
  
  	ret = ath12k_wmi_vdev_delete(ar, arvif->vdev_id);
-@@ -11146,9 +11374,15 @@
+@@ -11146,9 +11493,15 @@
  	case IEEE80211_AMPDU_RX_START:
  		ret = ath12k_dp_rx_ampdu_start(ar, params, link_id);
  		break;
@@ -5750,7 +5910,7 @@
  	case IEEE80211_AMPDU_TX_START:
  	case IEEE80211_AMPDU_TX_STOP_CONT:
  	case IEEE80211_AMPDU_TX_STOP_FLUSH:
-@@ -11510,6 +11744,9 @@
+@@ -11510,6 +11863,9 @@
  		ath12k_warn(ab, "failed to set txbf conf for vdev %d: %d\n",
  			    arvif->vdev_id, ret);
  
@@ -5760,7 +5920,53 @@
  	return 0;
  }
  
-@@ -14633,7 +14870,7 @@
+@@ -13768,13 +14124,44 @@
+ 
+ 	lockdep_assert_wiphy(hw->wiphy);
+ 
++	/* U60_ATH12K_MLO_STA_STATS_ACTIVE_LINK */
+ 	arsta = &ahsta->deflink;
++	if (sta->valid_links && ahsta->links_map) {
++		unsigned long lmap = ahsta->links_map;
++		struct ath12k_link_sta *cand;
++		u8 lid;
++
++		for_each_set_bit(lid, &lmap, IEEE80211_MLD_MAX_NUM_LINKS) {
++			struct ath12k_dp_link_peer_rate_info cinfo = {};
++			struct ath12k *car;
++
++			cand = wiphy_dereference(hw->wiphy, ahsta->link[lid]);
++			if (!cand)
++				continue;
++			car = ath12k_get_ar_by_vif(hw, vif, cand->link_id);
++			if (!car)
++				continue;
++			ath12k_dp_link_peer_get_sta_rate_info_stats(ath12k_ab_to_dp(car->ab),
++								    cand->addr, &cinfo);
++			if ((cinfo.txrate.legacy || cinfo.txrate.nss) &&
++			    (!(rate_info.txrate.legacy || rate_info.txrate.nss) ||
++			     cand->link_id > arsta->link_id)) {
++				arsta = cand;
++				rate_info = cinfo;
++			} else if (!(rate_info.txrate.legacy || rate_info.txrate.nss) &&
++				   cinfo.rssi_comb && !rate_info.rssi_comb) {
++				arsta = cand;
++				rate_info = cinfo;
++			}
++		}
++	}
+ 	ar = ath12k_get_ar_by_vif(hw, vif, arsta->link_id);
+ 	if (!ar)
+ 		return;
+ 
+ 	dp = ath12k_ab_to_dp(ar->ab);
+-	ath12k_dp_link_peer_get_sta_rate_info_stats(dp, arsta->addr, &rate_info);
++	if (!(rate_info.txrate.legacy || rate_info.txrate.nss) && !rate_info.rssi_comb)
++		ath12k_dp_link_peer_get_sta_rate_info_stats(dp, arsta->addr, &rate_info);
+ 
+ 	db2dbm = test_bit(WMI_TLV_SERVICE_HW_DB2DBM_CONVERSION_SUPPORT,
+ 			  ar->ab->wmi_ab.svc_map);
+@@ -14633,7 +15020,7 @@
  			comb = combinations + 1;
  			memcpy(comb, combinations, sizeof(*comb));
  			comb->num_different_channels = 2;
@@ -5769,7 +5975,7 @@
  		}
  
  		goto out;
-@@ -14924,7 +15161,9 @@
+@@ -14924,7 +15311,9 @@
  	ieee80211_hw_set(hw, REPORTS_LOW_ACK);
  	ieee80211_hw_set(hw, NO_VIRTUAL_MONITOR);
  

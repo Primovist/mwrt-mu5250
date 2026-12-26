@@ -812,6 +812,23 @@ static int draw_roam_r(gfx_ctx_t *g, int x_left, int cy)
     return 14;
 }
 
+static void compact_client_band(const char *band, char *out, size_t cap)
+{
+    if (!cap) return;
+    if (!band || !band[0]) {
+        snprintf(out, cap, "5G");
+        return;
+    }
+    if (!strncmp(band, "MLO (", 5)) {
+        size_t inner = strlen(band + 5);
+        if (inner > 0 && band[5 + inner - 1] == ')')
+            inner--;
+        snprintf(out, cap, "MLO %.*s", (int)inner, band + 5);
+        return;
+    }
+    snprintf(out, cap, "%s", band);
+}
+
 static int has_usb_gadget_client(const u60_state_t *s)
 {
     for (int i = 0; i < s->client_n; i++) {
@@ -2372,8 +2389,14 @@ static int build_cover_notifs(const u60_state_t *s, ui_nav_t *nv,
                     snprintf(it->line2, sizeof(it->line2), "IP %s · USB 以太网已连接", cl->ip);
                 }
             } else {
-                snprintf(it->line1, sizeof(it->line1), "%s 无线接入 · 在线终端 %d 台",
-                         cl->band[0] ? cl->band : "5G", s->client_n);
+                const char *cb = cl->band[0] ? cl->band : "5G";
+                if (!strncmp(cb, "MLO", 3)) {
+                    char bshort[28];
+                    compact_client_band(cb, bshort, sizeof(bshort));
+                    snprintf(it->line1, sizeof(it->line1), "%s · 在线终端 %d 台", bshort, s->client_n);
+                } else {
+                    snprintf(it->line1, sizeof(it->line1), "%s 无线接入 · 在线终端 %d 台", cb, s->client_n);
+                }
                 snprintf(it->line2, sizeof(it->line2), "IP %s · 信号 %d dBm", cl->ip, cl->signal_dbm);
             }
             it->target_sub = SUB_CLIENTS;
@@ -3016,19 +3039,32 @@ static void draw_page_home(gfx_ctx_t *g, const u60_state_t *s, const gfx_theme_t
                 wl_n++;
             }
         }
-        if (wired_n > 0 && wl_n > 0)
+        if (wired_n > 0 && wl_n > 0) {
             snprintf(buf, sizeof(buf), "无线 %d · USB %d", wl_n, wired_n);
-        else if (wired_n > 0)
+        } else if (wired_n > 0) {
             snprintf(buf, sizeof(buf), "%s", wired_proto);
-        else
-            snprintf(buf, sizeof(buf), "无线 %s 在线", s->clients[0].band[0] ? s->clients[0].band : "5G");
+        } else {
+            int any_mlo = 0;
+            for (int i = 0; i < s->client_n; i++) {
+                if (!s->clients[i].wired && !strncmp(s->clients[i].band, "MLO", 3)) {
+                    any_mlo = 1;
+                    break;
+                }
+            }
+            const char *b0 = any_mlo ? "MLO" : (s->clients[0].band[0] ? s->clients[0].band : "5G");
+            snprintf(buf, sizeof(buf), "无线 %s 在线", b0);
+        }
     } else if (s->wan_up) {
         snprintf(buf, sizeof(buf), "mwrt.me 就绪");
     } else {
         snprintf(buf, sizeof(buf), "%s%s 就绪",
                  s->wf_en[0] ? "2.4G " : "", s->wf_en[1] ? "5G" : (s->nfc_enabled ? "NFC" : ""));
     }
-    gfx_text_vcenter(g, FONT_UI, 12, 176, 326, buf, th->txt_muted, 255, ALIGN_LEFT);
+    {
+        char cfit[48];
+        utf8_fit_px(cfit, sizeof(cfit), buf, FONT_UI, 12, 122);
+        gfx_text_vcenter(g, FONT_UI, 12, 176, 326, cfit, th->txt_muted, 255, ALIGN_LEFT);
+    }
 
     /* 4. Battery & Multi-Mode Power Segmented Card (y=346, h=108) */
     gfx_glass_card(g, 10, 346, 300, 108, 16, 0);
@@ -3272,23 +3308,28 @@ static void draw_page_wifi(gfx_ctx_t *g, const u60_state_t *s, const ui_nav_t *n
 
     if (s->client_n > 0) {
         const u60_client_t *cl = &s->clients[0];
-        char hfit[48];
+        char sv[20], su[10], hfit[48], sfit[96];
+        fmt_speed_parts(s->rx_bps, s->unit_mb_s, sv, sizeof(sv), su, sizeof(su));
+        int tw = gfx_val_unit(g, 296, 328, sv, 15, th->txt_main, 3, su, 11, th->txt_muted, ALIGN_RIGHT);
+        int aw = gfx_text_width(FONT_UI, 11, "↓");
+        gfx_text_base(g, FONT_UI, 11, 296 - tw - 3, 328, "↓", th->txt_muted, 230, ALIGN_RIGHT);
+        int hmax = 296 - (tw + 3 + aw) - 8 - 64;
+        if (hmax < 84) hmax = 84;
+
         utf8_fit_px(hfit, sizeof(hfit), cl->hostname[0] ? cl->hostname : (cl->wired ? "USB 有线终端" : "无线终端"),
-                    FONT_UI, 14, 132);
+                    FONT_UI, 14, hmax);
         gfx_text_vcenter(g, FONT_UI, 14, 64, 323, hfit, th->txt_main, 255, ALIGN_LEFT);
         if (cl->wired) {
             const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
-            snprintf(buf, sizeof(buf), "%s · %s", ub, cl->ip);
+            snprintf(buf, sizeof(buf), "%s · %s", ub, cl->ip[0] ? cl->ip : "--");
         } else {
-            snprintf(buf, sizeof(buf), "%s %d dBm · %s",
-                     cl->band[0] ? cl->band : "5G", cl->signal_dbm, cl->ip);
+            char bshort[28];
+            compact_client_band(cl->band, bshort, sizeof(bshort));
+            snprintf(buf, sizeof(buf), "%s · %d dBm · %s",
+                     bshort, cl->signal_dbm, cl->ip[0] ? cl->ip : "--");
         }
-        gfx_text_vcenter(g, FONT_UI, 11, 64, 342, buf, th->txt_muted, 235, ALIGN_LEFT);
-
-        char sv[20], su[10];
-        fmt_speed_parts(s->rx_bps, s->unit_mb_s, sv, sizeof(sv), su, sizeof(su));
-        int tw = gfx_val_unit(g, 296, 338, sv, 18, th->txt_main, 3, su, 11, th->txt_muted, ALIGN_RIGHT);
-        gfx_text_base(g, FONT_UI, 11, 296 - tw - 4, 338, "↓", th->txt_muted, 230, ALIGN_RIGHT);
+        utf8_fit_px(sfit, sizeof(sfit), buf, FONT_UI, 11, 232);
+        gfx_text_vcenter(g, FONT_UI, 11, 64, 343, sfit, th->txt_muted, 235, ALIGN_LEFT);
     } else {
         gfx_text_vcenter(g, FONT_UI, 13, 64, 324, "暂无接入终端", th->txt_sub, 240, ALIGN_LEFT);
         gfx_text_vcenter(g, FONT_UI, 11, 64, 342, "USB 有线网络与 Wi-Fi 热点已就绪", th->txt_muted, 220, ALIGN_LEFT);
@@ -5891,44 +5932,55 @@ static int draw_sub_clients(gfx_ctx_t *g, const u60_state_t *s, const gfx_theme_
             gfx_icon_phone(g, 32, y + 32, RGB(147, 197, 253));
         }
 
-        const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
-        const char *hn = cl->hostname[0] ? cl->hostname : (cl->wired ? ub : "无线终端");
-        utf8_fit_px(hfit, sizeof(hfit), hn, FONT_UI, 13, 138);
-        gfx_text_vcenter(g, FONT_UI, 13, 54, y + 21, hfit, th->txt_main, 255, ALIGN_LEFT);
-
-        snprintf(buf, sizeof(buf), "%s · %s",
-                 cl->ip[0] ? cl->ip : "--",
-                 cl->wired ? ub : (cl->band[0] ? cl->band : "Wi-Fi"));
-        gfx_text_vcenter(g, FONT_UI, 11, 54, y + 43, buf, th->txt_muted, 235, ALIGN_LEFT);
-
         /* Right Top: Signal Strength (Wireless dBm / Wired 直连) */
+        char sbuf[32], rbuf[32], lfit[72];
+        int sig_w;
         if (cl->wired) {
-            gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, "有线连接", RGB(96, 165, 250), 250, ALIGN_RIGHT);
+            snprintf(sbuf, sizeof(sbuf), "有线连接");
+            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, sbuf, RGB(96, 165, 250), 250, ALIGN_RIGHT);
         } else {
             gfx_col_t scol = (cl->signal_dbm >= -68) ? th->ok :
                              ((cl->signal_dbm >= -78) ? th->warn : th->bad);
-            snprintf(buf, sizeof(buf), "信号 %d dBm", cl->signal_dbm);
-            gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, buf, scol, 250, ALIGN_RIGHT);
+            snprintf(sbuf, sizeof(sbuf), "信号 %d dBm", cl->signal_dbm);
+            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, sbuf, scol, 250, ALIGN_RIGHT);
         }
+
+        const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
+        const char *hn = cl->hostname[0] ? cl->hostname : (cl->wired ? ub : "无线终端");
+        int hn_max = 296 - sig_w - 8 - 54;
+        if (hn_max < 96) hn_max = 96;
+        utf8_fit_px(hfit, sizeof(hfit), hn, FONT_UI, 13, hn_max);
+        gfx_text_vcenter(g, FONT_UI, 13, 54, y + 21, hfit, th->txt_main, 255, ALIGN_LEFT);
 
         /* Right Bottom: Client Downlink Negotiated Rate (AP TX -> Client RX) */
         int dl_mbps = (cl->tx_mbps > 0) ? cl->tx_mbps : cl->rate_mbps;
         if (cl->wired) {
             if (dl_mbps >= 1000) {
                 if (dl_mbps % 1000 == 0)
-                    snprintf(buf, sizeof(buf), "↓ %d Gbps", dl_mbps / 1000);
+                    snprintf(rbuf, sizeof(rbuf), "↓ %d Gbps", dl_mbps / 1000);
                 else
-                    snprintf(buf, sizeof(buf), "↓ %.1f Gbps", dl_mbps / 1000.0);
+                    snprintf(rbuf, sizeof(rbuf), "↓ %.1f Gbps", dl_mbps / 1000.0);
             } else if (dl_mbps > 0)
-                snprintf(buf, sizeof(buf), "↓ %d Mbps", dl_mbps);
+                snprintf(rbuf, sizeof(rbuf), "↓ %d Mbps", dl_mbps);
             else
-                snprintf(buf, sizeof(buf), "USB 以太网");
+                snprintf(rbuf, sizeof(rbuf), "USB 以太网");
         } else if (dl_mbps > 0) {
-            snprintf(buf, sizeof(buf), "↓ %d Mbps", dl_mbps);
+            snprintf(rbuf, sizeof(rbuf), "↓ %d Mbps", dl_mbps);
         } else {
-            snprintf(buf, sizeof(buf), "速率同步中");
+            snprintf(rbuf, sizeof(rbuf), "速率同步中");
         }
-        gfx_text_vcenter(g, FONT_UI, 11, 296, y + 43, buf, th->txt_sub, 240, ALIGN_RIGHT);
+        int rate_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 43, rbuf, th->txt_sub, 240, ALIGN_RIGHT);
+
+        char bshort[28];
+        if (cl->wired)
+            snprintf(bshort, sizeof(bshort), "%s", ub);
+        else
+            compact_client_band(cl->band[0] ? cl->band : "Wi-Fi", bshort, sizeof(bshort));
+        snprintf(buf, sizeof(buf), "%s · %s", cl->ip[0] ? cl->ip : "--", bshort);
+        int lmax = 296 - rate_w - 8 - 54;
+        if (lmax < 96) lmax = 96;
+        utf8_fit_px(lfit, sizeof(lfit), buf, FONT_UI, 11, lmax);
+        gfx_text_vcenter(g, FONT_UI, 11, 54, y + 43, lfit, th->txt_muted, 235, ALIGN_LEFT);
         y += 72;
     }
     return y + 12;
