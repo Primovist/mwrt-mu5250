@@ -12,6 +12,7 @@ const ORIG_IMEI   = '/data/openwrt-custom/state/original-imei.txt';
 const ORIG_IMEI2  = '/data/openwrt-custom/state/original-imei2.txt';
 const IMEI2_CACHE = '/data/openwrt-custom/state/imei2.txt';
 const AMBR_CACHE  = '/data/openwrt-custom/state/ambr-cache.json';
+const AMBR_WM     = '/tmp/run/u60-ambr-watermark.json';
 const TRAF_CFG    = '/data/openwrt-custom/state/traffic-cfg.json';
 const TRAF_LEDGER = '/data/openwrt-custom/state/traffic-ledger.json';
 const TRAF_OLD    = '/data/openwrt-custom/state/traffic.dat';
@@ -462,7 +463,8 @@ function read_live_5g_env() {
 		else if (l == 'READY=1') ready = true;
 	}
 	if (!iface) iface = (pdu_type == 'Ethernet') ? 'rmnet_eth0' : 'rmnet_data0';
-	return { dns1, dns2, apn, pdu_type, iface, ready, wds_sub };
+	let iccid = trim(read_first('/tmp/run/u60-5g.iccid', ''));
+	return { dns1, dns2, apn, pdu_type, iface, ready, wds_sub, iccid };
 }
 
 function decode_iccid_bcd(bytes) {
@@ -577,8 +579,27 @@ function poll_operator_names() {
 	return null;
 }
 
+function invalidate_ambr_watermark(next_iccid) {
+	let max_ts = invalidated_diag_ts;
+	if (last_valid_diag_ts != '' && last_valid_diag_ts > max_ts)
+		max_ts = last_valid_diag_ts;
+	let wm = safe_json(read_first(AMBR_WM, ''), {});
+	if (wm.max_invalid_ts && wm.max_invalid_ts > max_ts)
+		max_ts = wm.max_invalid_ts;
+	let aj = safe_json(sh(`${QMI_DIAG} ambr`), {});
+	let live_ts = '' + (aj?.diag_ts || '');
+	if (match(live_ts, /^[0-9a-f]{16}$/i) && lc(live_ts) != '0000000000000000' && lc(live_ts) > max_ts)
+		max_ts = lc(live_ts);
+	invalidated_diag_ts = max_ts;
+	if (max_ts != '') {
+		fs.mkdir('/tmp/run');
+		fs.writefile(AMBR_WM + '.tmp', sprintf('%J\n', { iccid: next_iccid || '', max_invalid_ts: max_ts }));
+		fs.rename(AMBR_WM + '.tmp', AMBR_WM);
+	}
+}
+
 function clear_sim_session_cache(sim_st) {
-	if (last_valid_diag_ts != '')
+	if (last_valid_diag_ts != '' && last_valid_diag_ts > invalidated_diag_ts)
 		invalidated_diag_ts = last_valid_diag_ts;
 	cached_slow.qci = 0;
 	cached_slow.qci2 = 0;
@@ -630,12 +651,17 @@ function poll_sim_hotswap() {
 	ext_sim_ready    = !!sj.ext_ready;
 	int_sim_ready    = !!sj.int_ready;
 
+	let prev_was_fb = (prev_iccid == 'SIM-READY' || prev_iccid == 'SIM-INT-READY' || substr(prev_iccid || '', 0, 5) == 'IMSI-');
+	let old_real_iccid = (!prev_was_fb && prev_iccid) ? prev_iccid : '';
 	let changed = (prev_sim_session != null && prev_sim_session != sim_session) ||
 	              (prev_current_sim != null && prev_current_sim != current_sim);
 	prev_sim_session = sim_session;
 	prev_current_sim = current_sim;
 	if (changed) {
 		prev_iccid = '';
+		fs.unlink('/tmp/run/u60-5g.env');
+		fs.unlink('/tmp/run/u60-5g.iccid');
+		invalidate_ambr_watermark('');
 		clear_sim_session_cache('initializing');
 		system('/etc/init.d/u60-5g restart >/dev/null 2>&1 &');
 	}
@@ -644,7 +670,12 @@ function poll_sim_hotswap() {
 	let skip_ef = (!changed && prev_iccid && !prev_is_fb && !fs.access('/tmp/.u60-force-slow') && ((++g_sim_ef_ticks % 8) != 0));
 	let u = (sim_session == 'none') ? { state: 'absent', iccid: '', real: false } : read_uim_iccid(changed ? '' : prev_iccid, skip_ef);
 	if (u.state != 'ready') {
-		let was_ready = (prev_iccid != null && prev_iccid != '');
+		let was_ready = (prev_iccid != null && prev_iccid != '') || old_real_iccid != '';
+		if (was_ready) {
+			fs.unlink('/tmp/run/u60-5g.env');
+			fs.unlink('/tmp/run/u60-5g.iccid');
+			invalidate_ambr_watermark('');
+		}
 		clear_sim_session_cache(u.state);
 		prev_iccid = '';
 		cached_modem.registered = false;
@@ -697,11 +728,12 @@ function poll_sim_hotswap() {
 	cached_slow.iccid = cur_iccid;
 
 	if (swapped) {
-		// Hot-swap or Dual-SIM switch detected
+		// Hot-swap, eUICC profile switch, or Dual-SIM switch detected
 		g_unreg_strikes = 0;
 		g_last_op_plmn_key = '';
-		if (last_valid_diag_ts != '')
-			invalidated_diag_ts = last_valid_diag_ts;
+		fs.unlink('/tmp/run/u60-5g.env');
+		fs.unlink('/tmp/run/u60-5g.iccid');
+		invalidate_ambr_watermark(cur_iccid);
 		cached_slow.qci = 0;
 		cached_slow.qci2 = 0;
 		cached_slow.ambr_dl_mbps = 0;
@@ -723,6 +755,12 @@ function poll_sim_hotswap() {
 		cached_slow.sms_latest_sender = '';
 		cached_slow.sms_latest_text = '';
 		cached_slow.sms_latest_time = '';
+
+		// Sync per-ICCID APN & restore CID 1 before bouncing u60-5g
+		if (u.real && match(cur_iccid, /^[0-9A-F]{15,22}$/)) {
+			let prev_arg = match(old_real_iccid, /^[0-9A-F]{15,22}$/) ? old_real_iccid : '';
+			system(`/usr/bin/u60-ctl apn-sync '${prev_arg}' >/dev/null 2>&1`);
+		}
 
 		// Arm OTA QoS switch + SMS routes, re-verify 5G VoNR IMS NVs after MCFG settle, and bounce u60-5g
 		system(`${QMI_DIAG} arm-ambr >/dev/null 2>&1`);
@@ -756,7 +794,9 @@ function apn_alias_group(s) {
 
 function poll_ambr_live() {
 	let env5g = read_live_5g_env();
-	let live_apn = env5g.apn;
+	let real_sim = match(cached_slow.iccid || '', /^[0-9A-F]{15,22}$/);
+	let env_matches_sim = env5g.ready && (!env5g.iccid || !real_sim || env5g.iccid == cached_slow.iccid);
+	let live_apn = env_matches_sim ? env5g.apn : '';
 
 	if (cached_slow.sim_state != 'ready' || !cached_modem.registered) {
 		cached_slow.qci = 0;
@@ -767,24 +807,38 @@ function poll_ambr_live() {
 		return false;
 	}
 
-	let ambr_raw = sh(`${QMI_DIAG} ambr`);
-	let aj = safe_json(ambr_raw, {});
+	let wm = safe_json(read_first(AMBR_WM, ''), {});
+	let max_inv_ts = invalidated_diag_ts;
+	if (wm.max_invalid_ts && wm.max_invalid_ts > max_inv_ts)
+		max_inv_ts = wm.max_invalid_ts;
+
+	let aj = env_matches_sim ? safe_json(sh(`${QMI_DIAG} ambr`), {}) : null;
 	if (aj && aj.ok) {
-		let dts = aj.diag_ts || '';
+		let dts = lc('' + (aj.diag_ts || ''));
 		let raw_dnn = aj.dnn || '';
 		let short_dnn = normalize_apn_name(raw_dnn);
 		let norm_live = normalize_apn_name(live_apn);
 		let stale = false;
 
-		// Guard 1: Reject pre-swap MPSS zlog packet with identical DIAG timestamp
-		if (dts != '' && invalidated_diag_ts != '' && dts == invalidated_diag_ts)
+		// Guard 1: Reject all pre-swap MPSS zlog slots (timestamps <= persisted swap watermark)
+		if (dts != '' && dts != '0000000000000000' && max_inv_ts != '' && dts <= max_inv_ts)
 			stale = true;
 
-		// Guard 2: Cross-verify 3GPP DNN home MCC against current SIM IMSI MCC
-		let m_mcc = match(lc(raw_dnn), /\.mcc([0-9]{3})\./);
-		if (m_mcc && length(cached_slow.imsi) >= 6) {
+		// Guard 2: Cross-verify 3GPP DNN home MCC (and MNC when non-roaming) against current SIM IMSI
+		let m_plmn = match(lc(raw_dnn), /\.mnc([0-9]{2,3})\.mcc([0-9]{3})\./);
+		if (m_plmn && length(cached_slow.imsi) >= 6) {
 			let sim_mcc = substr(cached_slow.imsi, 0, 3);
-			if (m_mcc[1] != sim_mcc)
+			if (m_plmn[2] != sim_mcc) {
+				stale = true;
+			} else if (!cached_modem.roaming) {
+				let mnc_len = (length(m_plmn[1]) == 3 && match(sim_mcc, /^(302|310|311|312|334|404|405)$/)) ? 3 : 2;
+				let sim_mnc = substr(cached_slow.imsi, 3, mnc_len);
+				if (int(m_plmn[1], 10) != int(sim_mnc, 10))
+					stale = true;
+			}
+		} else {
+			let m_mcc = match(lc(raw_dnn), /\.mcc([0-9]{3})\./);
+			if (m_mcc && length(cached_slow.imsi) >= 6 && m_mcc[1] != substr(cached_slow.imsi, 0, 3))
 				stale = true;
 		}
 
@@ -794,7 +848,7 @@ function poll_ambr_live() {
 			stale = true;
 
 		if (!stale) {
-			if (dts != '') last_valid_diag_ts = dts;
+			if (dts != '' && dts != '0000000000000000') last_valid_diag_ts = dts;
 			cached_slow.qci = aj.qci || 0;
 			cached_slow.qci2 = aj.qci2 || 0;
 			cached_slow.ambr_dl_mbps = aj.dl_mbps || 0;
@@ -2844,16 +2898,21 @@ function manage_usb_typec_and_lan() {
 	if (d_is_host && is_usb_phone_device())
 		g_usb_peer_is_phone = true;
 
+	if (d_is_host && index(p_role, '[source]') >= 0)
+		g_usb_swapped_from_src_host = true;
+
 	let attach_age_ms = (g_usb_attach_ms > 0 && now_ms >= g_usb_attach_ms) ? (now_ms - g_usb_attach_ms) : 0;
 	let prswap_age_ms = (g_usb_prswap_ms > 0 && now_ms >= g_usb_prswap_ms) ? (now_ms - g_usb_prswap_ms) : 999999;
 	let drswap_age_ms = (g_usb_drswap_ms > 0 && now_ms >= g_usb_drswap_ms) ? (now_ms - g_usb_drswap_ms) : 999999;
 	let mode_switched = (g_usb_mode_chg_ms > 0 && g_usb_mode_chg_ms >= g_usb_attach_ms);
 
 	// Prevent U60 Pro (10,000 mAh) from drawing battery-charging power from an iPhone / DRP phone
-	// when Reverse Charging is Off (Mode 0) and the phone accepted PR_Swap -> sink (5V <= 0.9A..1.5A).
-	let want_sink_guard = (rev_mode == 0 && index(p_role, '[sink]') >= 0 && !host_periph && (
-		((g_usb_peer_is_phone || g_usb_swapped_from_src_host) && usb_vmax_uv <= 5500000 && max_src_ua <= 1500000) ||
-		(pd_opmode && usb_vmax_uv <= 5500000 && ucsi_i_ua > 0 && ucsi_i_ua <= 900000)
+	// when Reverse Charging is Off (Mode 0) and the phone accepted PR_Swap -> sink (5V <= 1.5A).
+	// Note: qcom_battmgr often reports /sys/class/power_supply/usb/current_max = 3000000 even on 5V
+	// phone VBUS, so rely on ucsi_i_ua + 5V voltage ceiling rather than inflated usb_imax_ua.
+	let want_sink_guard = (rev_mode == 0 && index(p_role, '[sink]') >= 0 && !host_periph && usb_vmax_uv <= 5500000 && (
+		((g_usb_peer_is_phone || g_usb_swapped_from_src_host || d_is_host) && (ucsi_i_ua <= 1500000)) ||
+		(pd_opmode && ucsi_i_ua > 0 && ucsi_i_ua <= 1500000)
 	));
 	sync_peer_sink_chg_guard(want_sink_guard);
 
@@ -2912,11 +2971,15 @@ function manage_usb_typec_and_lan() {
 				return;
 			}
 		}
+		// Only treat >5V (>=8V) wall-powered PD splitters as ext_pd_splitter when no xHCI hub/NIC
+		// enumerated yet; qcom_battmgr reports usb/current_max = 3000000 even on 5V iPhone VBUS when
+		// PMIC autonomously swaps to [sink]+[host] via preferred_role=sink, which previously blocked
+		// DR_Swap -> device on direct C-to-C iPhone connections in Mode 0!
 		let ext_pd_splitter = (index(p_role, '[sink]') >= 0 && !g_usb_peer_is_phone &&
 		                       !g_usb_swapped_from_src_host &&
-		                       (usb_vmax_uv >= 8000000 || max_src_ua >= 2000000));
+		                       (usb_vmax_uv >= 8000000 || ucsi_i_ua >= 2000000));
 		let pr_attempted = (index(p_role, '[sink]') >= 0) || (g_usb_prswap_tries >= 1);
-		let dr_ok_m0 = g_usb_peer_is_phone || (attach_age_ms >= 2200);
+		let dr_ok_m0 = g_usb_peer_is_phone || mode_switched || (attach_age_ms >= 2200);
 		if (pd_opmode && ucsi_partner && d_is_host && !ext_pd_splitter &&
 		    pr_attempted && dr_ok_m0 && prswap_age_ms >= 500) {
 			g_usb_dev_since_s = 0;
@@ -3660,9 +3723,14 @@ function build_full_state(ui_active) {
 	let bmode   = read_first('/data/openwrt-custom/state/boot_mode', 'persistent');
 	let cpu_pct = poll_cpu_pct();
 
-	// Cell lock & APN saved state
+	// Cell lock & APN saved state (strictly scoped to active SIM ICCID)
 	let lock_obj = safe_json(read_first(LOCK_STATE, ''), { lte_locked: false, nr_locked: false });
-	let apn_obj  = safe_json(read_first('/data/openwrt-custom/state/apn-cfg.json', ''), {});
+	let apn_raw  = safe_json(read_first('/data/openwrt-custom/state/apn-cfg.json', ''), {});
+	let apn_obj  = apn_raw;
+	if (match(cached_slow.iccid || '', /^[0-9A-F]{15,22}$/) && apn_raw.iccid && apn_raw.iccid != cached_slow.iccid) {
+		apn_obj = (type(apn_raw.sim_profiles) == 'object' && type(apn_raw.sim_profiles[cached_slow.iccid]) == 'object')
+			? apn_raw.sim_profiles[cached_slow.iccid] : {};
+	}
 	let apn_mode = (apn_obj.mode == 'manual' && apn_obj.apn) ? 'manual' : 'auto';
 	let cfg_apn  = (apn_mode == 'manual') ? ('' + apn_obj.apn) : '';
 	let raw_pdp  = uc(trim('' + (apn_obj.pdp_type || 'IPV4V6')));
@@ -3941,7 +4009,8 @@ function build_full_state(ui_active) {
 			ambr_dl_mbps: cached_slow.ambr_dl_mbps,
 			ambr_ul_mbps: cached_slow.ambr_ul_mbps,
 			dnn: cached_slow.dnn,
-			data_apn: env5g.ready ? (env5g.apn || cached_slow.dnn) : '',
+			data_apn: (env5g.ready && (!env5g.iccid || !match(cached_slow.iccid || '', /^[0-9A-F]{15,22}$/) || env5g.iccid == cached_slow.iccid))
+				? (env5g.apn || cached_slow.dnn) : '',
 			ambr_source: cached_slow.ambr_source,
 			imei: cached_slow.imei,
 			original_imei: cached_slow.original_imei,
