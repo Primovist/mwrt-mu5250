@@ -3839,9 +3839,14 @@ if (cmd == 'status') {
 			           : (ctx.get('u60_wifi', prim_sec, 'ssid') || 'ZTE_U60Pro'));
 			let u_key  = payload.mlo_key != null ? replace('' + payload.mlo_key, /[\r\n]+/g, '')
 			           : (pick_field('key') != null ? replace('' + pick_field('key'), /[\r\n]+/g, '')
-			           : (ctx.get('u60_wifi', prim_sec, 'key') || '12345678'));
+			           : (ctx.get('u60_wifi', prim_sec, 'key') || ''));
+			if (length(u_ssid) < 1 || length(u_ssid) > 32 || length(u_key) < 8 || length(u_key) > 63) {
+				print('{"ok":false,"error":"MLO 无线名称或密码长度无效"}\n');
+				exit(1);
+			}
 			let u_enc  = payload.mlo_encryption || pick_field('encryption') || ctx.get('u60_wifi', prim_sec, 'encryption') || 'sae-mixed';
-			if (u_enc != 'sae' && u_enc != 'sae-mixed') u_enc = 'sae-mixed';
+			if (e6) u_enc = 'sae';
+			else if (u_enc != 'sae' && u_enc != 'sae-mixed') u_enc = 'sae-mixed';
 			let raw_txp = payload.mlo_txpower != null ? payload.mlo_txpower : pick_field('txpower');
 			let u_txp  = clamp_txpower(raw_txp != null ? raw_txp : (ctx.get('u60_wifi', prim_sec, 'txpower') || 30));
 
@@ -3849,10 +3854,8 @@ if (cmd == 'status') {
 				let is_act = (bk == '2g') ? e2 : ((bk == '5g') ? e5 : e6);
 				if (!is_act) continue;
 				let sec = `radio_${bk}`;
-				if (length(u_ssid) >= 1 && length(u_ssid) <= 32)
-					ctx.set('u60_wifi', sec, 'ssid', u_ssid);
-				if (length(u_key) >= 8 && length(u_key) <= 63)
-					ctx.set('u60_wifi', sec, 'key', u_key);
+				ctx.set('u60_wifi', sec, 'ssid', u_ssid);
+				ctx.set('u60_wifi', sec, 'key', u_key);
 				ctx.set('u60_wifi', sec, 'encryption', (bk == '6g') ? 'sae' : u_enc);
 				ctx.set('u60_wifi', sec, 'txpower', '' + u_txp);
 			}
@@ -3967,10 +3970,15 @@ if (cmd == 'status') {
 		// Sync active bands to primary band's SSID, key & TX power so single-SSID MLD forms automatically
 		let prim = e5 ? 'radio_5g' : (e6 ? 'radio_6g' : 'radio_2g');
 		let p_ssid = ctx.get('u60_wifi', prim, 'ssid') || 'ZTE_U60Pro';
-		let p_key  = ctx.get('u60_wifi', prim, 'key') || '12345678';
+		let p_key  = ctx.get('u60_wifi', prim, 'key') || '';
+		if (ctx.get('u60_wifi', prim, 'encryption') == 'none' || length(p_key) < 8 || length(p_key) > 63) {
+			print(sprintf('%J\n', { ok: false, error: (e5 ? '5 GHz' : '6 GHz') + ' 请先设置加密方式和有效密码并保存，再开启 MLO' }));
+			exit(1);
+		}
 		let p_txp  = clamp_txpower(ctx.get('u60_wifi', prim, 'txpower') || 30);
 		let p_enc  = ctx.get('u60_wifi', prim, 'encryption') || 'sae-mixed';
-		if (p_enc != 'sae' && p_enc != 'sae-mixed') p_enc = 'sae-mixed';
+		if (e6) p_enc = 'sae';
+		else if (p_enc != 'sae' && p_enc != 'sae-mixed') p_enc = 'sae-mixed';
 		for (let sec in ['radio_2g', 'radio_5g', 'radio_6g']) {
 			if (ctx.get('u60_wifi', sec, 'enabled') == '1') {
 				ctx.set('u60_wifi', sec, 'ssid', p_ssid);
