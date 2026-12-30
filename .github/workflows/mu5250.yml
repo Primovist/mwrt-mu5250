@@ -74,11 +74,70 @@ jobs:
           path: build/cache/dl
           key: mwrt-dl-${{ runner.arch }}-${{ hashFiles('scripts/build-from-source.sh','configs/**') }}
           restore-keys: mwrt-dl-${{ runner.arch }}-
+      - name: Stage the latest ddns-go release
+        if: ${{ !inputs.preflight }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=$(gh api repos/jeessy2/ddns-go/releases/latest --jq '
+            .tag_name as $tag | .assets[]
+            | select(.name == "ddns-go_\($tag | ltrimstr("v"))_linux_arm64.tar.gz")
+            | [$tag, .browser_download_url, .digest] | @tsv')
+          read -r tag url digest <<< "$asset"
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo 'Missing ddns-go Linux ARM64 release asset or SHA-256' >&2
+            exit 1
+          fi
+          echo "Including ddns-go $tag ($digest)"
+          archive="$RUNNER_TEMP/ddns-go.tar.gz"
+          curl -fLsS --retry 3 --connect-timeout 15 --max-time 180 -o "$archive" "$url"
+          echo "${digest#sha256:}  $archive" | sha256sum -c -
+          tar -xOzf "$archive" ddns-go > "$RUNNER_TEMP/ddns-go"
+          readelf -h "$RUNNER_TEMP/ddns-go" | grep 'Machine:.*AArch64'
+          readelf -l "$RUNNER_TEMP/ddns-go" > "$RUNNER_TEMP/ddns-go.segments"
+          if grep -q INTERP "$RUNNER_TEMP/ddns-go.segments"; then
+            echo 'Expected a statically linked ddns-go' >&2
+            exit 1
+          fi
+          install -Dm755 "$RUNNER_TEMP/ddns-go" rootfs-overlay/usr/bin/ddns-go
+          cat > rootfs-overlay/etc/init.d/ddns-go <<'EOF'
+          #!/bin/sh /etc/rc.common
+          START=95
+          STOP=15
+          USE_PROCD=1
+          start_service() {
+            procd_open_instance
+            procd_set_param command /usr/bin/ddns-go -c /data/openwrt-custom/state/ddns-go.yaml
+            procd_set_param respawn
+            procd_close_instance
+          }
+          EOF
+          sh -n rootfs-overlay/etc/init.d/ddns-go
+          chmod 755 rootfs-overlay/etc/init.d/ddns-go
+          ln -s ../init.d/ddns-go rootfs-overlay/etc/rc.d/S95ddns-go
+          ln -s ../init.d/ddns-go rootfs-overlay/etc/rc.d/K15ddns-go
       - name: Compile and package
         if: ${{ !inputs.preflight }}
         run: |
           bash scripts/build-from-source.sh
           python3 ci/uwrt.py release/mwrt-*-installer.tar.gz
+          python3 - release/mwrt-*-installer.tar.gz <<'PY'
+          import sys, tarfile
+          from pathlib import Path
+
+          with tarfile.open(sys.argv[1]) as package:
+              for path in ('usr/bin/ddns-go', 'etc/init.d/ddns-go'):
+                  member = package.getmember('rootfs/' + path)
+                  if not member.isfile() or not member.size or not member.mode & 0o111:
+                      sys.exit('Invalid executable: ' + path)
+                  if package.extractfile(member).read() != (Path('rootfs-overlay') / path).read_bytes():
+                      sys.exit('Unexpected file contents: ' + path)
+              for path in ('etc/rc.d/S95ddns-go', 'etc/rc.d/K15ddns-go'):
+                  link = package.getmember('rootfs/' + path)
+                  if not link.issym() or link.linkname != '../init.d/ddns-go':
+                      sys.exit('Invalid link: ' + path)
+          PY
           cd release
           test -s u60-install.sh
           test -s mwrt-*-installer.tar.gz
