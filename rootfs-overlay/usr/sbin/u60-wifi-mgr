@@ -1956,10 +1956,16 @@ function get_repeater_live(cfg, ui_active, force_sta, scache, mono_now) {
 		if (wpa_state == 'COMPLETED') {
 			connected = true;
 			let rc = scache?.repeater;
-			let same_ap = (rc && bssid != '' && rc.bssid == bssid && int(rc.freq || 0) == freq);
 			let rep_age = rc ? (mono_now - int(rc.ts_mono ?? -999999)) : 999999;
+			// MLO status may have freq=0 even when iw reports a live link.
+			// Reuse its frequency only for this BSSID and a bounded interval.
+			let cached_freq = int(rc?.freq || 0);
+			let same_ap = rc && bssid != '' && rc.bssid == bssid &&
+				(freq > 0 ? freq == cached_freq :
+				 (rep_age >= 0 && rep_age < STA_RATE_TTL_SEC));
 			let need_lnk = force_sta || !same_ap || (ui_active && (rep_age < 0 || rep_age >= STA_RATE_TTL_SEC));
 			if (!need_lnk) {
+				freq = cached_freq;
 				sig = int(rc.sig ?? -65);
 				rx_mbps = +(rc.rx_mbps ?? 0);
 				tx_mbps = +(rc.tx_mbps ?? 0);
@@ -1987,10 +1993,10 @@ function get_repeater_live(cfg, ui_active, force_sta, scache, mono_now) {
 				}
 			}
 		}
-		if (!connected && scache?.repeater) {
-			delete scache.repeater;
-			scache._dirty = true;
-		}
+	}
+	if (!connected && scache?.repeater) {
+		delete scache.repeater;
+		scache._dirty = true;
 	}
 
 	let ready = false;

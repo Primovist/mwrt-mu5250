@@ -236,6 +236,7 @@ if [ "$IN_MWRT" = "1" ]; then
 	for _svc in u60-voice u60-modemd u60-5g; do
 		[ -x "/etc/init.d/$_svc" ] && "/etc/init.d/$_svc" stop >/dev/null 2>&1 || :
 	done
+	[ -x /usr/libexec/u60-eth-bridge.sh ] && /usr/libexec/u60-eth-bridge.sh leave >/dev/null 2>&1 || :
 	killall u60-voiced u60-qmi-wwan 2>/dev/null || :
 fi
 
