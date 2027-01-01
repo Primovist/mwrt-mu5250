@@ -1059,7 +1059,7 @@
 	const IP_ADDR = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{0,4}(?:(?:\d{1,3}\.){3}\d{1,3})?)(?:\/\d{1,3})?)$/i;
 	const PLACEHOLDER_HOST = /^[-*?]+$/;
 	const cleanHostname = (s) => {
-		const v = String(s || '').trim();
+		const v = String(s || '').trim().replace(/\.(lan|local)$/i, '');
 		return (!v || PLACEHOLDER_HOST.test(v) || IP_ADDR.test(v)) ? '' : v;
 	};
 
@@ -1109,7 +1109,11 @@
 			const d = get(st.mac);
 			if (!d) return;
 			d.active = true;
-			d.wifi = { band: (src.bands || {})[st.ifname] || null, signal: st.signal != null && st.signal < 0 ? st.signal : null };
+			d.wifi = {
+				band: st.mlo ? 'MLO' : ((src.bands || {})[st.ifname] || null),
+				signal: st.signal != null && st.signal < 0 ? st.signal : null,
+				rate_mbps: st.rate_mbps > 0 ? st.rate_mbps : null
+			};
 		});
 		const hints = src.hints || {};
 		list.forEach((d) => {
@@ -2166,11 +2170,12 @@
 					else if (medium === 'USB' && !/iphone|pixel|xiaomi|huawei|oppo|vivo|phone/i.test(baseName)) glyph = 'pc';
 
 					const addr = l.ipaddr || l.ip6addr || (l.macaddr || '').toUpperCase();
+					const rateStr = (l.wifi && l.wifi.rate_mbps > 0) ? (l.wifi.rate_mbps + ' Mbps') : '';
 					let leaseStr = '';
 					if (l.gateway) leaseStr = t('Gateway');
 					else if (l.expires > 0) leaseStr = '租约剩余 ' + fmt.duration(l.expires);
 					else if (l.active) leaseStr = '当前在线';
-					const subStr = [addr, leaseStr].filter(Boolean).join(' · ');
+					const subStr = [addr, rateStr, leaseStr].filter(Boolean).join(' · ');
 
 					view.clients.list.appendChild(h('li', { class: 'cb-client-tile' }, [
 						h('div', { class: 'cb-client-head' }, [

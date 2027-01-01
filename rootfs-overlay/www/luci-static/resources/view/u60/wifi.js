@@ -243,9 +243,12 @@ return view.extend({
 		} else {
 			clients.forEach(function(c) {
 				var sigStr = c.wired ? '有线直连' : (c.signal_dbm + ' dBm');
+				var txR = Number(c.tx_mbps || 0);
+				var rxR = Number(c.rx_mbps || 0);
+				var bestR = txR > 0 ? txR : (rxR > 0 ? rxR : Number(c.rate_mbps || 0));
 				var rateStr = c.wired
 					? (c.rate_mbps >= 1000 ? ('USB ' + (c.rate_mbps / 1000) + ' Gbps') : ('USB ' + c.rate_mbps + ' Mbps'))
-					: (c.tx_mbps + ' / ' + c.rx_mbps + ' Mbps');
+					: ((txR > 0 && rxR > 0) ? (txR + ' / ' + rxR + ' Mbps') : (bestR > 0 ? (bestR + ' Mbps') : '速率同步中'));
 				var usbLbl = (c.band && c.band !== '有线') ? c.band : (c.usb_proto || 'USB-CDC-NCM');
 				cliTbl.appendChild(E('tr', { 'class': 'tr' }, [
 					E('td', { 'class': 'td', 'style': 'font-weight:600;' }, [ c.hostname || (c.wired ? (usbLbl + ' 终端') : '无线终端') ]),

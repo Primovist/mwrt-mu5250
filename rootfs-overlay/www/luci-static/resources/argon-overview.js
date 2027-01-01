@@ -237,10 +237,13 @@ function buildU60Stations(st) {
 		if (!c || c.wired || !c.mac) return;
 		const bandStr = String(c.band || '').toUpperCase().replace(/\s+/g, '');
 		const ifname = bandStr.indexOf('6G') >= 0 ? 'u60_6g' : (bandStr.indexOf('5G') >= 0 ? 'u60_5g' : 'u60_2g');
+		const rate = Math.round(Number(c.tx_mbps || c.rx_mbps || c.rate_mbps || 0));
 		list.push({
 			ifname: ifname,
 			mac: String(c.mac).toLowerCase(),
-			signal: typeof c.signal_dbm === 'number' && c.signal_dbm < 0 ? c.signal_dbm : null
+			signal: typeof c.signal_dbm === 'number' && c.signal_dbm < 0 ? c.signal_dbm : null,
+			mlo: !!(c.mlo || bandStr.indexOf('MLO') >= 0),
+			rate_mbps: rate > 0 ? rate : null
 		});
 	});
 	return list;
@@ -389,7 +392,7 @@ const provider = {
 			return [lines[0]].concat(lines.slice(1).filter((ln) => /\sbr-lan\s*$/.test(ln))).join('\n');
 		}),
 
-	deviceTraffic: () => traffic.read('nlbwmon'),
+	deviceTraffic: null,
 
 	conntrack: () => Promise.all([
 		fs.read('/proc/sys/net/netfilter/nf_conntrack_count'),
@@ -508,7 +511,7 @@ return baseclass.extend({
 
 		const dashLink = document.querySelector('link[data-carbon-dash]');
 		const dashQueryVer = dashLink && /[?&]v=([^&#]+)/.exec(dashLink.href || '');
-		const ver = (dashQueryVer ? dashQueryVer[1] : encodeURIComponent((window.L && L.env && L.env.resource_version) || 'u60')) + '-3';
+		const ver = (dashQueryVer ? dashQueryVer[1] : encodeURIComponent((window.L && L.env && L.env.resource_version) || 'u60')) + '-4';
 		ensureStylesheet('/luci-static/carbon/dashboard.css?v=' + ver);
 		/* Hide LuCI default #view / h2 immediately while Carbon scripts load to prevent FOUC */
 		document.body.classList.add('cb-has-dash');

@@ -3180,9 +3180,10 @@
         ? `<div class="muted">暂无有线或无线终端接入</div>`
         : list.map(c => {
             const bLbl = c.wired ? ((c.band && c.band !== '有线') ? c.band : (c.usb_proto || (wf && wf.usb_protocol) || 'USB-CDC-NCM')) : (c.band || 'Wi-Fi');
+            const phyMbps = Number(c.tx_mbps || 0) || Number(c.rx_mbps || 0) || Number(c.rate_mbps || 0);
             const rLbl = c.wired
               ? (c.rate_mbps >= 1000 ? ('USB ' + (c.rate_mbps / 1000) + ' Gbps') : ('USB ' + (c.rate_mbps || 480) + ' Mbps'))
-              : ((c.signal_dbm != null ? c.signal_dbm + ' dBm · ' : '') + (c.tx_mbps || 0) + ' Mbps');
+              : ((c.signal_dbm != null ? c.signal_dbm + ' dBm · ' : '') + (phyMbps > 0 ? (phyMbps + ' Mbps') : '速率同步中'));
             return `<div class="row-between" style="padding:8px 0;border-top:1px solid rgba(148,163,184,0.12);">
               <div>
                 <div style="font-weight:700;font-size:13.5px;">${esc(c.hostname || (c.wired ? (bLbl + ' 终端') : '无线终端'))}</div>
