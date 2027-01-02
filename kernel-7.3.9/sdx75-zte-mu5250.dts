@@ -39,6 +39,10 @@
 		reg = <0x0 0x0 0x0 0x0>;
 	};
 
+	smp2p-modem {
+		wakeup-source;
+	};
+
 	reserved-memory {
 		llcc_tcm_mem: llcc-tcm@15800000 {
 			reg = <0x0 0x15800000 0x0 0x800000>;
@@ -1361,6 +1365,12 @@
 };
 
 &remoteproc_mpss {
+	power-domains = <&rpmhpd RPMHPD_CX>,
+			<&rpmhpd RPMHPD_MX>,
+			<&rpmhpd RPMHPD_MSS>;
+	power-domain-names = "cx",
+			     "mx",
+			     "mss";
 	firmware-name = "qcom/sdx75/modem.mdt",
 			"qcom/sdx75/modem_dtb.mdt";
 	status = "okay";

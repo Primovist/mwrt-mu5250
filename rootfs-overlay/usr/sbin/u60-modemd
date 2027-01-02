@@ -4429,6 +4429,9 @@ let g_last_ca_fast_ms = g_last_medium_poll_ms;
 let g_last_ui_sms_s = init_mono_s;
 let g_last_ui_slow_s = init_mono_s;
 let g_zlog_muted = false;
+if (fs.access('/sys/devices/platform/smp2p-modem/power/wakeup') &&
+    trim(read_first('/sys/devices/platform/smp2p-modem/power/wakeup', '')) != 'enabled')
+	fs.writefile('/sys/devices/platform/smp2p-modem/power/wakeup', 'enabled\n');
 while (true) {
 	let loop_t0_ms = now_monotonic_ms();
 	let mono_s = int(loop_t0_ms / 1000);

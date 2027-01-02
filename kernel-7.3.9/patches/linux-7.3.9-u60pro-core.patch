@@ -1,5 +1,7 @@
---- a/arch/arm64/boot/dts/qcom/Makefile
-+++ b/arch/arm64/boot/dts/qcom/Makefile
+[OK] patch --dry-run -p1 --fuzz=0 PASSED across 133 files! Size: 552028
+diff -uNr a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+--- a/arch/arm64/boot/dts/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/arch/arm64/boot/dts/qcom/Makefile	2026-12-16 15:40:30.021543975 +0800
 @@ -336,6 +336,7 @@
  dtb-$(CONFIG_ARCH_QCOM)	+= sdm850-lenovo-yoga-c630.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= sdm850-samsung-w737.dtb
@@ -8,8 +10,9 @@
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-cqm-evk.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-cqs-evk.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-iqs-evk.dtb
---- a/arch/arm64/boot/dts/qcom/sdx75.dtsi
-+++ b/arch/arm64/boot/dts/qcom/sdx75.dtsi
+diff -uNr a/arch/arm64/boot/dts/qcom/sdx75.dtsi b/arch/arm64/boot/dts/qcom/sdx75.dtsi
+--- a/arch/arm64/boot/dts/qcom/sdx75.dtsi	2026-12-14 18:18:42.000000000 +0800
++++ b/arch/arm64/boot/dts/qcom/sdx75.dtsi	2026-12-16 23:13:21.902377286 +0800
 @@ -1019,7 +1019,8 @@
  			};
  		};
@@ -20,8 +23,9 @@
  			compatible = "qcom,sdx75-dwc3", "qcom,snps-dwc3";
  			reg = <0x0 0x0a600000 0x0 0xfc100>;
  
---- a/arch/arm64/kernel/head.S
-+++ b/arch/arm64/kernel/head.S
+diff -uNr a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
+--- a/arch/arm64/kernel/head.S	2026-12-14 18:18:42.000000000 +0800
++++ b/arch/arm64/kernel/head.S	2026-12-19 19:31:48.827228566 +0800
 @@ -85,6 +85,22 @@
  SYM_CODE_START(primary_entry)
  	bl	record_mmu_state
@@ -247,8 +251,9 @@
  	/*
  	 * Initialize CPU registers with task-specific and cpu-specific context.
  	 *
---- a/drivers/clk/qcom/gcc-sdx75.c
-+++ b/drivers/clk/qcom/gcc-sdx75.c
+diff -uNr a/drivers/clk/qcom/gcc-sdx75.c b/drivers/clk/qcom/gcc-sdx75.c
+--- a/drivers/clk/qcom/gcc-sdx75.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/clk/qcom/gcc-sdx75.c	2026-12-19 13:12:06.634034339 +0800
 @@ -2433,7 +2433,12 @@
  		.enable_reg = 0x98008,
  		.enable_mask = BIT(0),
@@ -301,8 +306,9 @@
  	.flags = RETAIN_FF_ENABLE,
  };
  
---- a/drivers/cpuidle/cpuidle-psci.c
-+++ b/drivers/cpuidle/cpuidle-psci.c
+diff -uNr a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
+--- a/drivers/cpuidle/cpuidle-psci.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/cpuidle/cpuidle-psci.c	2026-12-24 16:13:33.640477524 +0800
 @@ -45,6 +45,10 @@
  static DEFINE_PER_CPU_READ_MOSTLY(struct psci_cpuidle_data, psci_cpuidle_data);
  static DEFINE_PER_CPU(struct psci_cpuidle_domain_state, psci_domain_state);
@@ -331,8 +337,31 @@
  
  	trace_psci_domain_idle_enter(dev->cpu, state, s2idle);
  	ret = psci_cpu_suspend_enter(state) ? -1 : idx;
---- a/drivers/gpu/drm/tiny/Kconfig
-+++ b/drivers/gpu/drm/tiny/Kconfig
+diff -uNr a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
+--- a/drivers/firmware/qcom/qcom_scm.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/firmware/qcom/qcom_scm.c	2027-01-02 15:45:47.829922922 +0800
+@@ -706,12 +706,18 @@
+ static void __qcom_scm_pas_metadata_release(struct device *dev,
+ 					    struct qcom_pas_context *ctx)
+ {
++	/* U60_SCM_PAS_METADATA_RELEASE_NULL_GUARD */
++	if (!ctx || !ctx->ptr)
++		return;
++
+ 	if (ctx->use_tzmem)
+ 		qcom_tzmem_free(ctx->ptr);
+ 	else
+ 		dma_free_coherent(dev, ctx->size, ctx->ptr, ctx->phys);
+ 
+ 	ctx->ptr = NULL;
++	ctx->phys = 0;
++	ctx->size = 0;
+ }
+ 
+ void qcom_scm_pas_metadata_release(struct qcom_scm_pas_context *ctx)
+diff -uNr a/drivers/gpu/drm/tiny/Kconfig b/drivers/gpu/drm/tiny/Kconfig
+--- a/drivers/gpu/drm/tiny/Kconfig	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/gpu/drm/tiny/Kconfig	2026-12-16 22:15:25.382159127 +0800
 @@ -215,3 +215,12 @@
  	  * 4.40" Sharp Memory LCD (LS044Q7DH01)
  
@@ -346,15 +375,17 @@
 +	select DRM_GEM_DMA_HELPER
 +	help
 +	  DRM/KMS driver for Qualcomm SDX75 QPIC LCDC driving Sitronix ST77926.
---- a/drivers/gpu/drm/tiny/Makefile
-+++ b/drivers/gpu/drm/tiny/Makefile
+diff -uNr a/drivers/gpu/drm/tiny/Makefile b/drivers/gpu/drm/tiny/Makefile
+--- a/drivers/gpu/drm/tiny/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/gpu/drm/tiny/Makefile	2026-12-16 21:48:05.434194066 +0800
 @@ -15,3 +15,4 @@
  obj-$(CONFIG_TINYDRM_MI0283QT)		+= mi0283qt.o
  obj-$(CONFIG_TINYDRM_REPAPER)		+= repaper.o
  obj-$(CONFIG_TINYDRM_SHARP_MEMORY)	+= sharp-memory.o
 +obj-$(CONFIG_DRM_QCOM_QPIC_ST77926) += qcom_qpic_display.o
---- a/drivers/input/misc/pm8941-pwrkey.c
-+++ b/drivers/input/misc/pm8941-pwrkey.c
+diff -uNr a/drivers/input/misc/pm8941-pwrkey.c b/drivers/input/misc/pm8941-pwrkey.c
+--- a/drivers/input/misc/pm8941-pwrkey.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/input/misc/pm8941-pwrkey.c	2026-12-24 15:30:26.331354448 +0800
 @@ -15,6 +15,7 @@
  #include <linux/of.h>
  #include <linux/of_address.h>
@@ -374,15 +405,17 @@
  	sts &= pwrkey->data->status_bit;
  
  	if (pwrkey->sw_debounce_time_us && !sts)
---- a/drivers/input/touchscreen/Makefile
-+++ b/drivers/input/touchscreen/Makefile
+diff -uNr a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+--- a/drivers/input/touchscreen/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/input/touchscreen/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -119,3 +119,4 @@
  obj-$(CONFIG_TOUCHSCREEN_IQS7211)	+= iqs7211.o
  obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
  obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
 +obj-y += sitronix_mu5250_ts.o
---- a/drivers/interconnect/qcom/sdx75.c
-+++ b/drivers/interconnect/qcom/sdx75.c
+diff -uNr a/drivers/interconnect/qcom/sdx75.c b/drivers/interconnect/qcom/sdx75.c
+--- a/drivers/interconnect/qcom/sdx75.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/interconnect/qcom/sdx75.c	2026-12-24 16:13:33.638477518 +0800
 @@ -740,8 +740,10 @@
  	.nodes = { &qxm_crypto },
  };
@@ -410,8 +443,9 @@
  	.num_nodes = 21,
  	.nodes = { &xm_pcie3_0, &xm_pcie3_1,
  		   &xm_pcie3_2, &qhm_audio,
---- a/drivers/iommu/arm/arm-smmu/arm-smmu.c
-+++ b/drivers/iommu/arm/arm-smmu/arm-smmu.c
+diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.c b/drivers/iommu/arm/arm-smmu/arm-smmu.c
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.c	2026-12-24 17:02:05.627496241 +0800
 @@ -2258,6 +2258,10 @@
  {
  	struct arm_smmu_device *smmu = platform_get_drvdata(pdev);
@@ -474,8 +508,9 @@
  	SET_RUNTIME_PM_OPS(arm_smmu_runtime_suspend,
  			   arm_smmu_runtime_resume, NULL)
  };
---- a/drivers/iommu/arm/arm-smmu/arm-smmu.h
-+++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h	2026-12-24 15:32:10.438013038 +0800
 @@ -335,6 +335,7 @@
  	int				num_clks;
  	unsigned int			*irqs;
@@ -484,8 +519,9 @@
  
  	spinlock_t			global_sync_lock;
  
---- a/drivers/iommu/dma-iommu.c
-+++ b/drivers/iommu/dma-iommu.c
+diff -uNr a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
+--- a/drivers/iommu/dma-iommu.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/iommu/dma-iommu.c	2026-12-16 20:50:44.162224214 +0800
 @@ -547,6 +547,9 @@
  		}
  	}
@@ -496,8 +532,9 @@
  	return 0;
  }
  
---- a/drivers/irqchip/qcom-pdc.c
-+++ b/drivers/irqchip/qcom-pdc.c
+diff -uNr a/drivers/irqchip/qcom-pdc.c b/drivers/irqchip/qcom-pdc.c
+--- a/drivers/irqchip/qcom-pdc.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/irqchip/qcom-pdc.c	2026-12-24 17:37:37.517005164 +0800
 @@ -124,6 +124,10 @@
  struct pdc_desc {
  	void __iomem			*base;
@@ -562,15 +599,17 @@
  		pdc->cfg_fields = &pdc_cfg_v3_2;
  		pdc->regs = &pdc_v3_2;
  		pdc->enable_intr = pdc_enable_intr_cfg;
---- a/drivers/leds/Makefile
-+++ b/drivers/leds/Makefile
+diff -uNr a/drivers/leds/Makefile b/drivers/leds/Makefile
+--- a/drivers/leds/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/leds/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -127,3 +127,4 @@
  
  # Simatic LED drivers
  obj-y					+= simatic/
 +obj-y += aw9523b_bl.o
---- a/drivers/mmc/host/sdhci-msm.c
-+++ b/drivers/mmc/host/sdhci-msm.c
+diff -uNr a/drivers/mmc/host/sdhci-msm.c b/drivers/mmc/host/sdhci-msm.c
+--- a/drivers/mmc/host/sdhci-msm.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/mmc/host/sdhci-msm.c	2026-12-25 15:54:40.080214946 +0800
 @@ -311,7 +311,28 @@
  	u32 dll_config;
  	u32 ddr_config;
@@ -757,8 +796,9 @@
  	ret = sdhci_msm_ice_resume(msm_host);
  	if (ret)
  		return ret;
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c	2026-12-30 18:30:21.344310614 +0800
 @@ -8,6 +8,7 @@
  #include <linux/module.h>
  #include <linux/netlink.h>
@@ -872,8 +912,9 @@
 +MODULE_ALIAS_RTNL_LINK("rmnet_eth");
  MODULE_DESCRIPTION("Qualcomm RmNet MAP driver");
  MODULE_LICENSE("GPL v2");
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h	2026-12-30 18:30:21.342310592 +0800
 @@ -54,6 +54,7 @@
  };
  
@@ -882,8 +923,9 @@
  
  struct rmnet_vnd_stats {
  	u64 rx_pkts;
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c	2026-12-30 18:30:21.344310614 +0800
 @@ -4,6 +4,9 @@
   * RMNET Data ingress/egress handler
   */
@@ -1052,8 +1094,35 @@
  
  	dev_queue_xmit(skb);
  	return;
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c	2027-01-02 15:00:17.749584323 +0800
+@@ -81,6 +81,11 @@
+ 
+ 	/* Command data immediately follows the MAP header */
+ 	cmd = (struct rmnet_map_control_command *)(map_header + 1);
++	/* U60_RMNET_QMAP_CMD_UNSUPPORTED_NACK */
++	if (cmd->cmd_type != RMNET_MAP_COMMAND_REQUEST) {
++		kfree_skb(skb);
++		return;
++	}
+ 	command_name = cmd->command_name;
+ 
+ 	switch (command_name) {
+@@ -94,9 +99,8 @@
+ 
+ 	default:
+ 		rc = RMNET_MAP_COMMAND_UNSUPPORTED;
+-		kfree_skb(skb);
+ 		break;
+ 	}
+-	if (rc == RMNET_MAP_COMMAND_ACK)
++	if (rc == RMNET_MAP_COMMAND_ACK || rc == RMNET_MAP_COMMAND_UNSUPPORTED)
+ 		rmnet_map_send_ack(skb, rc, port);
+ }
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c	2026-12-30 18:30:21.345310626 +0800
 @@ -285,6 +285,9 @@
  	}
  
@@ -1119,8 +1188,9 @@
  	INIT_WORK(&port->agg_wq, rmnet_map_flush_tx_packet_work);
  }
  
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c	2026-12-30 18:30:21.343310603 +0800
 @@ -64,6 +64,7 @@
  	return NETDEV_TX_OK;
  }
@@ -1237,8 +1307,9 @@
  	}
  
  	return rc;
---- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h
-+++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h
+diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h	2026-12-30 18:30:21.342310592 +0800
 @@ -19,6 +19,7 @@
  void rmnet_vnd_tx_fixup_len(unsigned int len, struct net_device *dev);
  void rmnet_vnd_tx_fixup(struct sk_buff *skb, struct net_device *dev);
@@ -1247,8 +1318,9 @@
  int rmnet_vnd_validate_real_dev_mtu(struct net_device *real_dev);
  int rmnet_vnd_update_dev_mtu(struct rmnet_port *port,
  			     struct net_device *real_dev);
---- a/drivers/net/ipa/Makefile
-+++ b/drivers/net/ipa/Makefile
+diff -uNr a/drivers/net/ipa/Makefile b/drivers/net/ipa/Makefile
+--- a/drivers/net/ipa/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/Makefile	2026-12-18 10:33:28.889940898 +0800
 @@ -2,16 +2,16 @@
  #
  # Makefile for the Qualcomm IPA driver.
@@ -1269,8 +1341,9 @@
  				ipa_table.o ipa_interrupt.o gsi.o gsi_reg.o \
  				gsi_trans.o ipa_gsi.o ipa_smp2p.o ipa_uc.o \
  				ipa_endpoint.o ipa_cmd.o ipa_modem.o \
---- a/drivers/net/ipa/gsi.c
-+++ b/drivers/net/ipa/gsi.c
+diff -uNr a/drivers/net/ipa/gsi.c b/drivers/net/ipa/gsi.c
+--- a/drivers/net/ipa/gsi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/gsi.c	2026-12-26 15:16:47.181640116 +0800
 @@ -191,8 +191,8 @@
  	return val | reg_encode(reg, CHTYPE_PROTOCOL_MSB, type);
  }
@@ -2056,8 +2129,9 @@
  /* Inverse of gsi_init() */
  void gsi_exit(struct gsi *gsi)
  {
---- a/drivers/net/ipa/gsi.h
-+++ b/drivers/net/ipa/gsi.h
+diff -uNr a/drivers/net/ipa/gsi.h b/drivers/net/ipa/gsi.h
+--- a/drivers/net/ipa/gsi.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/gsi.h	2026-12-26 13:22:57.492928979 +0800
 @@ -8,13 +8,14 @@
  
  #include <linux/completion.h>
@@ -2127,8 +2201,9 @@
 +void gsi_u60_xdci_channel_teardown(struct gsi *gsi, u32 ch_id, u32 evt_id);
 +
  #endif /* _GSI_H_ */
---- a/drivers/net/ipa/gsi_reg.c
-+++ b/drivers/net/ipa/gsi_reg.c
+diff -uNr a/drivers/net/ipa/gsi_reg.c b/drivers/net/ipa/gsi_reg.c
+--- a/drivers/net/ipa/gsi_reg.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/gsi_reg.c	2026-12-26 02:30:48.802060379 +0800
 @@ -112,6 +112,7 @@
  	case IPA_VERSION_5_0:
  	case IPA_VERSION_5_2:
@@ -2145,8 +2220,9 @@
  	gsi->virt = ioremap(res->start, size);
  	if (!gsi->virt) {
  		dev_err(dev, "unable to remap \"gsi\" memory\n");
---- a/drivers/net/ipa/gsi_trans.c
-+++ b/drivers/net/ipa/gsi_trans.c
+diff -uNr a/drivers/net/ipa/gsi_trans.c b/drivers/net/ipa/gsi_trans.c
+--- a/drivers/net/ipa/gsi_trans.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/gsi_trans.c	2026-12-20 01:58:44.578432466 +0800
 @@ -463,7 +463,8 @@
  	u32 used_count;
  	int ret;
@@ -2220,8 +2296,9 @@
  
  	/* The tre_avail field is what ultimately limits the number of
  	 * outstanding transactions and their resources.  A transaction
---- a/drivers/net/ipa/ipa.h
-+++ b/drivers/net/ipa/ipa.h
+diff -uNr a/drivers/net/ipa/ipa.h b/drivers/net/ipa/ipa.h
+--- a/drivers/net/ipa/ipa.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa.h	2026-12-18 10:33:28.889940898 +0800
 @@ -105,6 +105,8 @@
  
  	unsigned long smem_iova;
@@ -2244,8 +2321,9 @@
 +			       const void *data2, u32 length);
 +
  #endif /* _IPA_H_ */
---- a/drivers/net/ipa/ipa_cmd.c
-+++ b/drivers/net/ipa/ipa_cmd.c
+diff -uNr a/drivers/net/ipa/ipa_cmd.c b/drivers/net/ipa/ipa_cmd.c
+--- a/drivers/net/ipa/ipa_cmd.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_cmd.c	2026-12-20 01:58:44.578432466 +0800
 @@ -121,7 +121,10 @@
  #define DMA_SHARED_MEM_CLEAR_AFTER_READ			GENMASK(15, 15)
  
@@ -2481,8 +2559,9 @@
  }
  
  /* Init function for immediate commands; there is no ipa_cmd_exit() */
---- a/drivers/net/ipa/ipa_cmd.h
-+++ b/drivers/net/ipa/ipa_cmd.h
+diff -uNr a/drivers/net/ipa/ipa_cmd.h b/drivers/net/ipa/ipa_cmd.h
+--- a/drivers/net/ipa/ipa_cmd.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_cmd.h	2026-12-18 13:34:42.150012165 +0800
 @@ -33,10 +33,13 @@
  	IPA_CMD_NONE			= 0x0,
  	IPA_CMD_IP_V4_FILTER_INIT	= 0x3,
@@ -2514,8 +2593,9 @@
  
  /**
   * ipa_cmd_pipeline_clear_count() - # commands required to clear pipeline
---- a/drivers/net/ipa/ipa_data.h
-+++ b/drivers/net/ipa/ipa_data.h
+diff -uNr a/drivers/net/ipa/ipa_data.h b/drivers/net/ipa/ipa_data.h
+--- a/drivers/net/ipa/ipa_data.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_data.h	2026-12-16 16:53:53.473759950 +0800
 @@ -255,5 +255,6 @@
  extern const struct ipa_data ipa_data_v5_0;
  extern const struct ipa_data ipa_data_v5_2;
@@ -2523,8 +2603,9 @@
 +extern const struct ipa_data ipa_data_v6_0;
  
  #endif /* _IPA_DATA_H_ */
---- a/drivers/net/ipa/ipa_endpoint.c
-+++ b/drivers/net/ipa/ipa_endpoint.c
+diff -uNr a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
+--- a/drivers/net/ipa/ipa_endpoint.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_endpoint.c	2026-12-26 02:33:53.840882662 +0800
 @@ -9,6 +9,7 @@
  #include <linux/device.h>
  #include <linux/dma-direction.h>
@@ -2810,8 +2891,9 @@
  	/* Make sure the set of filtered endpoints is valid */
  	if (!ipa_filtered_valid(ipa, filtered)) {
  		ipa_endpoint_exit(ipa);
---- a/drivers/net/ipa/ipa_endpoint.h
-+++ b/drivers/net/ipa/ipa_endpoint.h
+diff -uNr a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
+--- a/drivers/net/ipa/ipa_endpoint.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_endpoint.h	2026-12-30 18:30:05.903133451 +0800
 @@ -26,8 +26,10 @@
  
  enum ipa_endpoint_name {
@@ -2837,8 +2919,9 @@
  
  /**
   * struct ipa_endpoint_tx - Endpoint configuration for TX endpoints
---- a/drivers/net/ipa/ipa_gsi.c
-+++ b/drivers/net/ipa/ipa_gsi.c
+diff -uNr a/drivers/net/ipa/ipa_gsi.c b/drivers/net/ipa/ipa_gsi.c
+--- a/drivers/net/ipa/ipa_gsi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_gsi.c	2026-12-30 21:03:32.230160198 +0800
 @@ -5,6 +5,7 @@
   */
  
@@ -2889,8 +2972,9 @@
  }
  
  /* Indicate whether an endpoint config data entry is "empty" */
---- a/drivers/net/ipa/ipa_main.c
-+++ b/drivers/net/ipa/ipa_main.c
+diff -uNr a/drivers/net/ipa/ipa_main.c b/drivers/net/ipa/ipa_main.c
+--- a/drivers/net/ipa/ipa_main.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_main.c	2026-12-26 16:51:40.975999832 +0800
 @@ -5,7 +5,9 @@
   */
  
@@ -3089,8 +3173,9 @@
  	.driver	= {
  		.name		= "ipa",
  		.pm		= &ipa_pm_ops,
---- a/drivers/net/ipa/ipa_mem.c
-+++ b/drivers/net/ipa/ipa_mem.c
+diff -uNr a/drivers/net/ipa/ipa_mem.c b/drivers/net/ipa/ipa_mem.c
+--- a/drivers/net/ipa/ipa_mem.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_mem.c	2026-12-16 19:42:37.668141542 +0800
 @@ -547,6 +547,10 @@
  	 * The item might have already been allocated, in which case we
  	 * use it unless the size isn't what we expect.
@@ -3126,8 +3211,9 @@
  	if (ret) {
  		dev_err(dev, "error %d setting DMA mask\n", ret);
  		return ret;
---- a/drivers/net/ipa/ipa_mem.h
-+++ b/drivers/net/ipa/ipa_mem.h
+diff -uNr a/drivers/net/ipa/ipa_mem.h b/drivers/net/ipa/ipa_mem.h
+--- a/drivers/net/ipa/ipa_mem.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_mem.h	2026-12-16 16:53:53.470759926 +0800
 @@ -43,7 +43,7 @@
   */
  
@@ -3137,8 +3223,9 @@
  
  /* IPA-resident memory region ids */
  enum ipa_mem_id {
---- a/drivers/net/ipa/ipa_modem.c
-+++ b/drivers/net/ipa/ipa_modem.c
+diff -uNr a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
+--- a/drivers/net/ipa/ipa_modem.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_modem.c	2027-01-01 02:52:35.149190662 +0800
 @@ -13,6 +13,7 @@
  #include <linux/skbuff.h>
  #include <net/pkt_sched.h>
@@ -3444,8 +3531,9 @@
  	ipa_endpoint_modem_pause_all(ipa, true);
  
  	ipa_endpoint_modem_hol_block_clear_all(ipa);
---- a/drivers/net/ipa/ipa_power.c
-+++ b/drivers/net/ipa/ipa_power.c
+diff -uNr a/drivers/net/ipa/ipa_power.c b/drivers/net/ipa/ipa_power.c
+--- a/drivers/net/ipa/ipa_power.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_power.c	2026-12-18 10:33:28.889940898 +0800
 @@ -126,7 +126,9 @@
  	struct ipa *ipa = dev_get_drvdata(dev);
  
@@ -3468,9 +3556,15 @@
  	}
  
  	return 0;
---- a/drivers/net/ipa/ipa_qmi.c
-+++ b/drivers/net/ipa/ipa_qmi.c
-@@ -8,6 +8,9 @@
+diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
+--- a/drivers/net/ipa/ipa_qmi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_qmi.c	2027-01-02 15:03:46.886836730 +0800
+@@ -4,10 +4,14 @@
+  * Copyright (C) 2018-2024 Linaro Ltd.
+  */
+ 
++#include <linux/device.h> /* U60_IPA_QMI_PM_WAKEUP_INC */
+ #include <linux/qrtr.h>
  #include <linux/string.h>
  #include <linux/types.h>
  
@@ -3480,7 +3574,7 @@
  #include "ipa.h"
  #include "ipa_mem.h"
  #include "ipa_modem.h"
-@@ -229,7 +232,433 @@
+@@ -229,7 +233,441 @@
  	}
  }
  
@@ -3721,6 +3815,8 @@
 +
 +	ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
 +	ipa = container_of(ipa_qmi, struct ipa, qmi);
++	/* U60_IPA_QMI_FLT_RULE_WAKE_LEASE */
++	pm_wakeup_dev_event(ipa->dev, 500, true);
 +
 +	rsp = kzalloc(sizeof(*rsp), GFP_KERNEL);
 +	if (!rsp)
@@ -3795,6 +3891,9 @@
 +	struct ipa_qmi *ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
 +	struct ipa *ipa = container_of(ipa_qmi, struct ipa, qmi);
 +	int ret;
++
++	/* U60_IPA_QMI_SIMPLE_RSP_WAKE_LEASE */
++	pm_wakeup_dev_event(ipa->dev, 500, true);
 +
 +	rsp.rsp.result = QMI_RESULT_SUCCESS_V01;
 +	rsp.rsp.error = QMI_ERR_NONE_V01;
@@ -3890,6 +3989,9 @@
 +	struct ipa *ipa = container_of(ipa_qmi, struct ipa, qmi);
 +	int ret;
 +
++	/* U60_IPA_QMI_0X24_WAKE_LEASE */
++	pm_wakeup_dev_event(ipa->dev, 500, true);
++
 +	rsp.rsp.result = QMI_RESULT_SUCCESS_V01;
 +	rsp.rsp.error = QMI_ERR_NONE_V01;
 +	ret = qmi_send_response(qmi, sq, txn, IPA_QMI_FILTER_INSTALLED_NOTIF,
@@ -3915,7 +4017,7 @@
  static const struct qmi_msg_handler ipa_server_msg_handlers[] = {
  	{
  		.type		= QMI_REQUEST,
-@@ -240,6 +669,27 @@
+@@ -240,6 +678,27 @@
  	},
  	{
  		.type		= QMI_REQUEST,
@@ -3943,7 +4045,7 @@
  		.msg_id		= IPA_QMI_DRIVER_INIT_COMPLETE,
  		.ei		= ipa_driver_init_complete_req_ei,
  		.decoded_size	= IPA_QMI_DRIVER_INIT_COMPLETE_REQ_SZ,
-@@ -292,8 +742,9 @@
+@@ -292,8 +751,9 @@
  	if (req.platform_type_valid)
  		return &req;
  
@@ -3954,7 +4056,7 @@
  
  	mem = ipa_mem_find(ipa, IPA_MEM_MODEM_HEADER);
  	if (mem->size) {
-@@ -394,6 +845,25 @@
+@@ -394,6 +854,25 @@
  		}
  	}
  
@@ -3980,7 +4082,7 @@
  	return &req;
  }
  
-@@ -520,6 +990,461 @@
+@@ -520,6 +999,461 @@
  	return ret;
  }
  
@@ -4442,8 +4544,9 @@
  /* Tear down IPA QMI handles */
  void ipa_qmi_teardown(struct ipa *ipa)
  {
---- a/drivers/net/ipa/ipa_qmi_msg.c
-+++ b/drivers/net/ipa/ipa_qmi_msg.c
+diff -uNr a/drivers/net/ipa/ipa_qmi_msg.c b/drivers/net/ipa/ipa_qmi_msg.c
+--- a/drivers/net/ipa/ipa_qmi_msg.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_qmi_msg.c	2026-12-16 17:22:05.610337074 +0800
 @@ -229,6 +229,36 @@
  	},
  };
@@ -4544,8 +4647,9 @@
  		.data_type	= QMI_EOTI,
  	},
  };
---- a/drivers/net/ipa/ipa_qmi_msg.h
-+++ b/drivers/net/ipa/ipa_qmi_msg.h
+diff -uNr a/drivers/net/ipa/ipa_qmi_msg.h b/drivers/net/ipa/ipa_qmi_msg.h
+--- a/drivers/net/ipa/ipa_qmi_msg.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_qmi_msg.h	2026-12-18 13:34:42.151012154 +0800
 @@ -18,7 +18,11 @@
  #define IPA_QMI_INDICATION_REGISTER	0x20	/* modem -> AP request */
  #define IPA_QMI_INIT_DRIVER		0x21	/* AP -> modem request */
@@ -4604,8 +4708,9 @@
  };
  
  /* The response to a IPA_QMI_INIT_DRIVER request begins with a standard
---- a/drivers/net/ipa/ipa_reg.c
-+++ b/drivers/net/ipa/ipa_reg.c
+diff -uNr a/drivers/net/ipa/ipa_reg.c b/drivers/net/ipa/ipa_reg.c
+--- a/drivers/net/ipa/ipa_reg.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_reg.c	2026-12-16 16:53:53.472759942 +0800
 @@ -42,15 +42,22 @@
  		return version >= IPA_VERSION_4_5;
  
@@ -4640,8 +4745,9 @@
  	default:
  		return NULL;
  	}
---- a/drivers/net/ipa/ipa_reg.h
-+++ b/drivers/net/ipa/ipa_reg.h
+diff -uNr a/drivers/net/ipa/ipa_reg.h b/drivers/net/ipa/ipa_reg.h
+--- a/drivers/net/ipa/ipa_reg.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_reg.h	2026-12-16 16:53:53.472759942 +0800
 @@ -94,6 +94,7 @@
  	ENDP_INIT_RSRC_GRP,
  	ENDP_INIT_SEQ,			/* TX only */
@@ -4677,8 +4783,9 @@
  
  const struct reg *ipa_reg(struct ipa *ipa, enum ipa_reg_id reg_id);
  
---- a/drivers/net/ipa/ipa_resource.c
-+++ b/drivers/net/ipa/ipa_resource.c
+diff -uNr a/drivers/net/ipa/ipa_resource.c b/drivers/net/ipa/ipa_resource.c
+--- a/drivers/net/ipa/ipa_resource.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_resource.c	2026-12-16 16:53:53.472759942 +0800
 @@ -159,6 +159,61 @@
  				   &resource->limits[6], ylimits);
  }
@@ -4753,8 +4860,31 @@
  	for (i = 0; i < data->resource_src_count; i++)
  		ipa_resource_config_src(ipa, i, data);
  
---- a/drivers/net/ipa/ipa_sysfs.c
-+++ b/drivers/net/ipa/ipa_sysfs.c
+diff -uNr a/drivers/net/ipa/ipa_smp2p.c b/drivers/net/ipa/ipa_smp2p.c
+--- a/drivers/net/ipa/ipa_smp2p.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_smp2p.c	2027-01-02 14:59:45.303389844 +0800
+@@ -9,6 +9,7 @@
+ #include <linux/panic_notifier.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
++#include <linux/pm_wakeup.h> /* U60_IPA_SMP2P_CLK_QUERY_WAKEUP */
+ #include <linux/types.h>
+ 
+ #include <linux/soc/qcom/smem_state.h>
+@@ -110,6 +111,10 @@
+ {
+ 	struct ipa_smp2p *smp2p = dev_id;
+ 
++	/* U60_IPA_SMP2P_CLK_QUERY_LEASE */
++	if (smp2p && smp2p->ipa && smp2p->ipa->dev)
++		pm_wakeup_dev_event(smp2p->ipa->dev, 500, true);
++
+ 	ipa_smp2p_notify(smp2p);
+ 
+ 	return IRQ_HANDLED;
+diff -uNr a/drivers/net/ipa/ipa_sysfs.c b/drivers/net/ipa/ipa_sysfs.c
+--- a/drivers/net/ipa/ipa_sysfs.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_sysfs.c	2026-12-16 16:53:53.470759926 +0800
 @@ -43,6 +43,8 @@
  		return "5.2";
  	case IPA_VERSION_5_5:
@@ -4764,8 +4894,9 @@
  	default:
  		return "0.0";	/* Should not happen */
  	}
---- a/drivers/net/ipa/ipa_table.c
-+++ b/drivers/net/ipa/ipa_table.c
+diff -uNr a/drivers/net/ipa/ipa_table.c b/drivers/net/ipa/ipa_table.c
+--- a/drivers/net/ipa/ipa_table.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_table.c	2027-01-02 14:59:45.301389832 +0800
 @@ -9,6 +9,7 @@
  #include <linux/device.h>
  #include <linux/dma-mapping.h>
@@ -4774,62 +4905,95 @@
  #include <linux/types.h>
  
  #include "gsi.h"
-@@ -244,18 +245,46 @@
- 		return -EBUSY;
- 	}
+@@ -234,31 +235,71 @@
+ ipa_filter_reset_table(struct ipa *ipa, bool hashed, bool ipv6, bool modem)
+ {
+ 	u64 ep_mask = ipa->filtered;
+-	struct gsi_trans *trans;
+ 	enum gsi_ee_id ee_id;
++	u32 slots[64];
++	u32 slot_cnt = 0;
++	u32 slot = 0;
++	u32 idx;
  
+-	trans = ipa_cmd_trans_alloc(ipa, hweight64(ep_mask));
+-	if (!trans) {
+-		dev_err(ipa->dev, "no transaction for %s filter reset\n",
+-			modem ? "modem" : "AP");
+-		return -EBUSY;
+-	}
+-
 +	/* U60_FILTER_RESET_SLOT_FIX_V2 */
++	/* U60_FILTER_RESET_BATCH_TRE_MAX */
  	ee_id = modem ? GSI_EE_MODEM : GSI_EE_AP;
--	while (ep_mask) {
+ 	while (ep_mask) {
 -		u32 endpoint_id = __ffs(ep_mask);
 -		struct ipa_endpoint *endpoint;
-+	{
-+		u32 slot = 0;
- 
+-
 -		ep_mask ^= BIT(endpoint_id);
-+		while (ep_mask) {
-+			u32 endpoint_id = __ffs64(ep_mask);
-+			enum gsi_ee_id ep_ee;
-+			u32 cur_slot = slot++;
++		u32 endpoint_id = __ffs64(ep_mask);
++		enum gsi_ee_id ep_ee;
++		u32 cur_slot = slot++;
 +
-+			ep_mask ^= BIT_ULL(endpoint_id);
++		ep_mask ^= BIT_ULL(endpoint_id);
 +
-+			/* U60_IPA6_FLT_RESET_EP0_GUARD */
-+			/* U60_IPA6_FLT_RESET_UNDEF_MODEM_AND_EP1_GUARD */
-+			/* U60_IPA6_MODEM_EMB_PIPE13_FLT_RESET_GUARD */
-+			if (ipa->version == IPA_VERSION_6_0 &&
-+			    (endpoint_id == 2 || endpoint_id == 13)) {
-+				ep_ee = GSI_EE_MODEM;
-+			} else if (ipa->version == IPA_VERSION_6_0 && endpoint_id == 0) {
-+				if (ipa_u60_usb_gsi_ep0_owned())
-+					continue;
-+				ep_ee = GSI_EE_AP;
-+			} else if (ipa->version == IPA_VERSION_6_0 && endpoint_id == 1) {
-+				if (ipa_u60_wdi3_ep1_owned())
-+					continue;
-+				ep_ee = GSI_EE_AP;
-+			} else if (endpoint_id < ipa->endpoint_count &&
-+				   test_bit(endpoint_id, ipa->defined)) {
-+				ep_ee = ipa->endpoint[endpoint_id].ee_id;
-+			} else if (ipa->version == IPA_VERSION_6_0) {
-+				ep_ee = GSI_EE_MODEM;
-+			} else {
-+				ep_ee = (endpoint_id == 47) ? GSI_EE_MODEM : GSI_EE_AP;
-+			}
++		/* U60_IPA6_FLT_RESET_EP0_GUARD */
++		/* U60_IPA6_FLT_RESET_UNDEF_MODEM_AND_EP1_GUARD */
++		/* U60_IPA6_MODEM_EMB_PIPE13_FLT_RESET_GUARD */
++		if (ipa->version == IPA_VERSION_6_0 &&
++		    (endpoint_id == 2 || endpoint_id == 13)) {
++			ep_ee = GSI_EE_MODEM;
++		} else if (ipa->version == IPA_VERSION_6_0 && endpoint_id == 0) {
++			if (ipa_u60_usb_gsi_ep0_owned())
++				continue;
++			ep_ee = GSI_EE_AP;
++		} else if (ipa->version == IPA_VERSION_6_0 && endpoint_id == 1) {
++			if (ipa_u60_wdi3_ep1_owned())
++				continue;
++			ep_ee = GSI_EE_AP;
++		} else if (endpoint_id < ipa->endpoint_count &&
++			   test_bit(endpoint_id, ipa->defined)) {
++			ep_ee = ipa->endpoint[endpoint_id].ee_id;
++		} else if (ipa->version == IPA_VERSION_6_0) {
++			ep_ee = GSI_EE_MODEM;
++		} else {
++			ep_ee = (endpoint_id == 47) ? GSI_EE_MODEM : GSI_EE_AP;
++		}
  
 -		endpoint = &ipa->endpoint[endpoint_id];
 -		if (endpoint->ee_id != ee_id)
--			continue;
-+			if (ep_ee != ee_id)
-+				continue;
++		if (ep_ee != ee_id)
+ 			continue;
  
 -		ipa_table_reset_add(trans, true, hashed, ipv6, endpoint_id, 1);
-+			ipa_table_reset_add(trans, true, hashed, ipv6, cur_slot, 1);
-+		}
++		if (slot_cnt < ARRAY_SIZE(slots))
++			slots[slot_cnt++] = cur_slot;
  	}
  
- 	gsi_trans_commit_wait(trans);
-@@ -528,13 +557,26 @@
+-	gsi_trans_commit_wait(trans);
++	for (idx = 0; idx < slot_cnt; ) {
++		u32 batch = min_t(u32, slot_cnt - idx, IPA_COMMAND_TRANS_TRE_MAX);
++		struct gsi_trans *trans;
++		u32 j;
++
++		trans = ipa_cmd_trans_alloc(ipa, batch);
++		if (!trans) {
++			dev_err(ipa->dev, "no transaction for %s filter reset (batch=%u/%u)\n",
++				modem ? "modem" : "AP", batch, slot_cnt);
++			return -EBUSY;
++		}
++
++		for (j = 0; j < batch; j++)
++			ipa_table_reset_add(trans, true, hashed, ipv6,
++					    slots[idx + j], 1);
++
++		gsi_trans_commit_wait(trans);
++		idx += batch;
++	}
+ 
+ 	return 0;
+ }
+@@ -528,13 +569,26 @@
  	if (!ipa_table_hash_support(ipa))
  		return;
  
@@ -4858,8 +5022,9 @@
  		if (endpoint->ee_id == ee_id)
  			ipa_filter_tuple_zero(endpoint);
  	}
---- a/drivers/net/ipa/ipa_version.h
-+++ b/drivers/net/ipa/ipa_version.h
+diff -uNr a/drivers/net/ipa/ipa_version.h b/drivers/net/ipa/ipa_version.h
+--- a/drivers/net/ipa/ipa_version.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/ipa_version.h	2026-12-16 16:53:53.470759926 +0800
 @@ -46,6 +46,7 @@
  	IPA_VERSION_5_1,
  	IPA_VERSION_5_2,
@@ -4868,8 +5033,9 @@
  	IPA_VERSION_COUNT,			/* Last; not a version */
  };
  
---- a/drivers/net/ipa/reg/gsi_reg-v5.0.c
-+++ b/drivers/net/ipa/reg/gsi_reg-v5.0.c
+diff -uNr a/drivers/net/ipa/reg/gsi_reg-v5.0.c b/drivers/net/ipa/reg/gsi_reg-v5.0.c
+--- a/drivers/net/ipa/reg/gsi_reg-v5.0.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/ipa/reg/gsi_reg-v5.0.c	2026-12-16 16:53:53.470759926 +0800
 @@ -10,8 +10,8 @@
  #include "../ipa_version.h"
  #include "../reg.h"
@@ -4901,8 +5067,9 @@
  
  REG(CNTXT_SRC_EV_CH_IRQ, cntxt_src_ev_ch_irq, 0x0002509c + 0x12000 * GSI_EE_AP);
  
---- a/drivers/net/wireless/ath/ath12k/Makefile
-+++ b/drivers/net/wireless/ath/ath12k/Makefile
+diff -uNr a/drivers/net/wireless/ath/ath12k/Makefile b/drivers/net/wireless/ath/ath12k/Makefile
+--- a/drivers/net/wireless/ath/ath12k/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/Makefile	2026-12-30 00:17:28.714084649 +0800
 @@ -20,7 +20,8 @@
  	    pci.o \
  	    dp_mon.o \
@@ -4913,8 +5080,9 @@
  
  ath12k-$(CONFIG_ATH12K_AHB) += ahb.o
  
---- a/drivers/net/wireless/ath/ath12k/core.c
-+++ b/drivers/net/wireless/ath/ath12k/core.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/core.c b/drivers/net/wireless/ath/ath12k/core.c
+--- a/drivers/net/wireless/ath/ath12k/core.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/core.c	2027-01-01 02:52:35.154190695 +0800
 @@ -25,7 +25,7 @@
  #include "peer.h"
  #include "qmi.h"
@@ -5009,8 +5177,9 @@
  	ath12k_hif_irq_disable(ab);
  	ath12k_hif_ce_irq_disable(ab);
  
---- a/drivers/net/wireless/ath/ath12k/core.h
-+++ b/drivers/net/wireless/ath/ath12k/core.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/ath12k/core.h
+--- a/drivers/net/wireless/ath/ath12k/core.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/core.h	2026-12-31 16:24:32.085777775 +0800
 @@ -121,6 +121,8 @@
  	ATH12K_SKB_HW_80211_ENCAP = BIT(0),
  	ATH12K_SKB_CIPHER_SET = BIT(1),
@@ -5149,8 +5318,9 @@
  static inline struct ath12k_vif *ath12k_vif_to_ahvif(struct ieee80211_vif *vif)
  {
  	return (struct ath12k_vif *)vif->drv_priv;
---- a/drivers/net/wireless/ath/ath12k/dp.c
-+++ b/drivers/net/wireless/ath/ath12k/dp.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp.c b/drivers/net/wireless/ath/ath12k/dp.c
+--- a/drivers/net/wireless/ath/ath12k/dp.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp.c	2027-01-02 03:25:51.242043996 +0800
 @@ -34,12 +34,33 @@
  		return;
  	}
@@ -5347,8 +5517,9 @@
  	ath12k_dp_link_desc_cleanup(ab, dp->link_desc_banks,
  				    HAL_WBM_IDLE_LINK, &dp->wbm_idle_ring);
  
---- a/drivers/net/wireless/ath/ath12k/dp.h
-+++ b/drivers/net/wireless/ath/ath12k/dp.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp.h b/drivers/net/wireless/ath/ath12k/dp.h
+--- a/drivers/net/wireless/ath/ath12k/dp.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp.h	2027-01-01 04:36:07.795316383 +0800
 @@ -71,6 +71,7 @@
  	struct hal_wbm_completion_ring_tx *tx_status;
  	int tx_status_head;
@@ -5460,8 +5631,9 @@
 +					  const struct cfg80211_chan_def *chandef);
 +
  #endif
---- a/drivers/net/wireless/ath/ath12k/dp_cmn.h
-+++ b/drivers/net/wireless/ath/ath12k/dp_cmn.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_cmn.h b/drivers/net/wireless/ath/ath12k/dp_cmn.h
+--- a/drivers/net/wireless/ath/ath12k/dp_cmn.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_cmn.h	2026-12-30 00:17:28.714084649 +0800
 @@ -80,6 +80,8 @@
  	u64 tx_duration;
  	u8 rssi_comb;
@@ -5471,8 +5643,9 @@
  };
  
  static inline struct ath12k_dp_link_vif *
---- a/drivers/net/wireless/ath/ath12k/dp_htt.c
-+++ b/drivers/net/wireless/ath/ath12k/dp_htt.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_htt.c b/drivers/net/wireless/ath/ath12k/dp_htt.c
+--- a/drivers/net/wireless/ath/ath12k/dp_htt.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_htt.c	2026-12-30 15:01:27.259843432 +0800
 @@ -183,6 +183,29 @@
  	return 0;
  }
@@ -5569,8 +5742,9 @@
  			} else {
  				*htt_ring_id = HTT_RXDMA_HOST_BUF_RING;
  				*htt_ring_type = HTT_SW_TO_HW_RING;
---- a/drivers/net/wireless/ath/ath12k/dp_mon.c
-+++ b/drivers/net/wireless/ath/ath12k/dp_mon.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_mon.c b/drivers/net/wireless/ath/ath12k/dp_mon.c
+--- a/drivers/net/wireless/ath/ath12k/dp_mon.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_mon.c	2026-12-30 00:17:28.715084655 +0800
 @@ -790,8 +790,11 @@
  	struct ath12k_rx_peer_stats *rx_stats = peer->peer_stats.rx_stats;
  	u32 num_msdu;
@@ -5597,8 +5771,9 @@
  	rx_stats = peer->peer_stats.rx_stats;
  	if (!rx_stats)
  		return;
---- a/drivers/net/wireless/ath/ath12k/dp_peer.c
-+++ b/drivers/net/wireless/ath/ath12k/dp_peer.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.c b/drivers/net/wireless/ath/ath12k/dp_peer.c
+--- a/drivers/net/wireless/ath/ath12k/dp_peer.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_peer.c	2026-12-30 00:17:29.132087235 +0800
 @@ -447,6 +447,43 @@
  	if (!dp_peer)
  		return NULL;
@@ -5673,8 +5848,9 @@
  	info->rssi_comb = link_peer->rssi_comb;
  	info->signal_avg = ewma_avg_rssi_read(&link_peer->avg_rssi);
  }
---- a/drivers/net/wireless/ath/ath12k/dp_peer.h
-+++ b/drivers/net/wireless/ath/ath12k/dp_peer.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.h b/drivers/net/wireless/ath/ath12k/dp_peer.h
+--- a/drivers/net/wireless/ath/ath12k/dp_peer.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_peer.h	2026-12-30 15:01:27.245843337 +0800
 @@ -107,6 +107,8 @@
  	/* link stats */
  	struct rate_info txrate;
@@ -5708,8 +5884,9 @@
  void ath12k_dp_link_peer_free(struct ath12k_dp_link_peer *peer);
  int ath12k_dp_peer_fixup_peer_id(struct ath12k_base *ab, const u8 *peer_addr,
  				 u16 peer_id);
---- a/drivers/net/wireless/ath/ath12k/dp_rx.c
-+++ b/drivers/net/wireless/ath/ath12k/dp_rx.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.c b/drivers/net/wireless/ath/ath12k/dp_rx.c
+--- a/drivers/net/wireless/ath/ath12k/dp_rx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_rx.c	2027-01-02 03:25:25.610912519 +0800
 @@ -7,6 +7,7 @@
  #include <linux/fips.h>
  #include <linux/ieee80211.h>
@@ -6838,8 +7015,9 @@
  	return 0;
  }
  
---- a/drivers/net/wireless/ath/ath12k/dp_rx.h
-+++ b/drivers/net/wireless/ath/ath12k/dp_rx.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.h b/drivers/net/wireless/ath/ath12k/dp_rx.h
+--- a/drivers/net/wireless/ath/ath12k/dp_rx.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_rx.h	2027-01-02 03:25:25.610912519 +0800
 @@ -37,6 +37,7 @@
  
  struct ath12k_dp_rx_tid_rxq {
@@ -6874,8 +7052,9 @@
 +void ath12k_dp_mark_tid_as_inactive_ext(struct ath12k_dp *dp, int peer_id,
 +					dma_addr_t qaddr, u8 tid);
  #endif /* ATH12K_DP_RX_H */
---- a/drivers/net/wireless/ath/ath12k/dp_tx.c
-+++ b/drivers/net/wireless/ath/ath12k/dp_tx.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/dp_tx.c b/drivers/net/wireless/ath/ath12k/dp_tx.c
+--- a/drivers/net/wireless/ath/ath12k/dp_tx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/dp_tx.c	2026-12-30 00:17:28.715084655 +0800
 @@ -35,6 +35,11 @@
  	if (!ieee80211_is_data_qos(hdr->frame_control))
  		return;
@@ -6950,8 +7129,9 @@
  
  out:
  	return ret;
---- a/drivers/net/wireless/ath/ath12k/hif.h
-+++ b/drivers/net/wireless/ath/ath12k/hif.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/hif.h b/drivers/net/wireless/ath/ath12k/hif.h
+--- a/drivers/net/wireless/ath/ath12k/hif.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/hif.h	2026-12-30 00:17:28.715084655 +0800
 @@ -31,8 +31,15 @@
  	void (*ce_irq_disable)(struct ath12k_base *ab);
  	void (*get_ce_msi_idx)(struct ath12k_base *ab, u32 ce_id, u32 *msi_idx);
@@ -6968,8 +7148,9 @@
  static inline int ath12k_hif_map_service_to_pipe(struct ath12k_base *ab, u16 service_id,
  						 u8 *ul_pipe, u8 *dl_pipe)
  {
---- a/drivers/net/wireless/ath/ath12k/mac.c
-+++ b/drivers/net/wireless/ath/ath12k/mac.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
+--- a/drivers/net/wireless/ath/ath12k/mac.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/mac.c	2027-01-02 03:25:25.615912545 +0800
 @@ -7,6 +7,11 @@
  #include <net/mac80211.h>
  #include <net/cfg80211.h>
@@ -10259,8 +10440,9 @@
  
  		ath12k_mac_setup(ar);
  		ath12k_dp_pdev_pre_alloc(ar);
---- a/drivers/net/wireless/ath/ath12k/mhi.c
-+++ b/drivers/net/wireless/ath/ath12k/mhi.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/mhi.c b/drivers/net/wireless/ath/ath12k/mhi.c
+--- a/drivers/net/wireless/ath/ath12k/mhi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/mhi.c	2026-12-30 00:17:28.718084673 +0800
 @@ -149,6 +149,15 @@
  		ath12k_warn(ab, "firmware crashed: MHI_CB_SYS_ERROR\n");
  		break;
@@ -10289,8 +10471,9 @@
  	mhi_ctrl->sbl_size = SZ_512K;
  	mhi_ctrl->seg_len = SZ_512K;
  	mhi_ctrl->fbc_download = true;
---- a/drivers/net/wireless/ath/ath12k/pci.c
-+++ b/drivers/net/wireless/ath/ath12k/pci.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/pci.c b/drivers/net/wireless/ath/ath12k/pci.c
+--- a/drivers/net/wireless/ath/ath12k/pci.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/pci.c	2026-12-30 00:17:28.718084673 +0800
 @@ -20,7 +20,8 @@
  #include "qmi.h"
  
@@ -10458,8 +10641,9 @@
  }
  
  static __maybe_unused int ath12k_pci_pm_resume_early(struct device *dev)
---- a/drivers/net/wireless/ath/ath12k/pci.h
-+++ b/drivers/net/wireless/ath/ath12k/pci.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/pci.h b/drivers/net/wireless/ath/ath12k/pci.h
+--- a/drivers/net/wireless/ath/ath12k/pci.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/pci.h	2026-12-30 00:17:28.718084673 +0800
 @@ -93,6 +93,7 @@
  	ATH12K_PCI_FLAG_IS_MSI_64,
  	ATH12K_PCI_ASPM_RESTORE,
@@ -10468,8 +10652,9 @@
  };
  
  struct ath12k_pci_ops {
---- a/drivers/net/wireless/ath/ath12k/peer.c
-+++ b/drivers/net/wireless/ath/ath12k/peer.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/peer.c b/drivers/net/wireless/ath/ath12k/peer.c
+--- a/drivers/net/wireless/ath/ath12k/peer.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/peer.c	2027-01-02 03:25:25.611912524 +0800
 @@ -75,7 +75,7 @@
  
  				(mapped == expect_mapped ||
@@ -10759,8 +10944,9 @@
  		if (ret) {
  			err_ret = ret;
  			continue;
---- a/drivers/net/wireless/ath/ath12k/peer.h
-+++ b/drivers/net/wireless/ath/ath12k/peer.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/peer.h b/drivers/net/wireless/ath/ath12k/peer.h
+--- a/drivers/net/wireless/ath/ath12k/peer.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/peer.h	2027-01-01 04:28:21.655150978 +0800
 @@ -37,4 +37,7 @@
  						     const u8 *addr);
  u16 ath12k_peer_ml_alloc(struct ath12k_hw *ah);
@@ -10769,8 +10955,9 @@
 +void ath12k_u60_reo_hold_begin(struct ath12k_dp *dp);
 +void ath12k_u60_reo_hold_end(struct ath12k_dp *dp, int ret);
  #endif /* _PEER_H_ */
---- a/drivers/net/wireless/ath/ath12k/qmi.c
-+++ b/drivers/net/wireless/ath/ath12k/qmi.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.c b/drivers/net/wireless/ath/ath12k/qmi.c
+--- a/drivers/net/wireless/ath/ath12k/qmi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/qmi.c	2026-12-30 00:17:28.718084673 +0800
 @@ -64,6 +64,31 @@
  	},
  };
@@ -10835,8 +11022,9 @@
  		ab->single_chip_mlo_support = true;
  
  	if (!resp.num_phy_valid) {
---- a/drivers/net/wireless/ath/ath12k/qmi.h
-+++ b/drivers/net/wireless/ath/ath12k/qmi.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.h b/drivers/net/wireless/ath/ath12k/qmi.h
+--- a/drivers/net/wireless/ath/ath12k/qmi.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/qmi.h	2026-12-30 00:17:28.718084673 +0800
 @@ -155,7 +155,8 @@
  	u8 dynamic_ddr_support;
  };
@@ -10847,8 +11035,9 @@
  #define QMI_WLANFW_HOST_CAP_REQ_V01			0x0034
  #define QMI_WLFW_MAX_NUM_GPIO_V01			32
  #define QMI_WLANFW_MAX_PLATFORM_NAME_LEN_V01		64
---- a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c	2026-12-30 00:17:28.719084680 +0800
 @@ -2722,6 +2722,8 @@
  				drop_mpdu = true;
  			}
@@ -10858,8 +11047,9 @@
  				dma_unmap_single(ar->ab->dev, rxcb->paddr,
  						 msdu->len +
  						 skb_tailroom(msdu),
---- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c	2027-01-02 03:25:25.610912519 +0800
 @@ -101,8 +101,19 @@
  	if (!(peer->rx_tid_active_bitmask & (1 << tid)))
  		return;
@@ -11020,8 +11210,9 @@
  			dev_kfree_skb_any(msdu);
  			continue;
  		}
---- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c	2026-12-30 16:43:51.617995506 +0800
 @@ -9,6 +9,8 @@
  #include "../dp_tx.h"
  #include "../peer.h"
@@ -11354,8 +11545,9 @@
  
  	bank_config |= u32_encode_bits(0, HAL_TX_BANK_CONFIG_DSCP_TIP_MAP_ID);
  
---- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h
+--- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h	2026-12-30 00:17:28.719084680 +0800
 @@ -13,4 +13,7 @@
  void ath12k_wifi7_dp_tx_completion_handler(struct ath12k_dp *dp, int ring_id);
  u32 ath12k_wifi7_dp_tx_get_vdev_bank_config(struct ath12k_base *ab,
@@ -11364,8 +11556,9 @@
 +DECLARE_PER_CPU(bool, u60_ath12k_tx_batch); /* U60_ATH12K_TX_BATCH_PERCPU_DECL */
 +
  #endif
---- a/drivers/net/wireless/ath/ath12k/wifi7/hal.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/hal.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal.c b/drivers/net/wireless/ath/ath12k/wifi7/hal.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hal.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal.c	2026-12-30 00:17:28.720084686 +0800
 @@ -692,10 +692,9 @@
  
  	ath12k_hif_write32(ab, wbm_base + HAL_WBM_SW_COOKIE_CFG2, val);
@@ -11380,8 +11573,9 @@
  
  	ath12k_hif_write32(ab, wbm_base + HAL_WBM_SW_COOKIE_CONVERT_CFG, val);
  }
---- a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c	2026-12-30 00:17:28.720084686 +0800
 @@ -726,8 +726,9 @@
  		HAL_WBM0_RELEASE_RING_BASE_LSB(hal);
  	s->reg_size[1] = HAL_WBM1_RELEASE_RING_HP - HAL_WBM0_RELEASE_RING_HP;
@@ -11393,8 +11587,9 @@
  	s->mac_type = ATH12K_HAL_SRNG_PMAC;
  
  	s = &hal->srng_config[HAL_RXDMA_DST];
---- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hw.c b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c	2027-01-01 13:11:17.378870472 +0800
 @@ -7,6 +7,7 @@
  #include <linux/types.h>
  #include <linux/bitops.h>
@@ -11573,8 +11768,9 @@
  	.start                          = ath12k_mac_op_start,
  	.stop                           = ath12k_mac_op_stop,
  	.reconfig_complete              = ath12k_mac_op_reconfig_complete,
---- a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/mhi.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c b/drivers/net/wireless/ath/ath12k/wifi7/mhi.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/mhi.c	2026-12-30 00:17:28.720084686 +0800
 @@ -70,11 +70,12 @@
  	.event_cfg = ath12k_wifi7_mhi_events_qcn9274,
  };
@@ -11598,8 +11794,9 @@
  		.event_ring = 1,
  		.dir = DMA_FROM_DEVICE,
  		.ee_mask = 0x4,
---- a/drivers/net/wireless/ath/ath12k/wifi7/pci.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/pci.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/pci.c b/drivers/net/wireless/ath/ath12k/wifi7/pci.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/pci.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/pci.c	2026-12-30 00:17:28.720084686 +0800
 @@ -58,10 +58,14 @@
  	.release = NULL,
  };
@@ -11625,8 +11822,9 @@
  	mhi_device_put(ab_pci->mhi_ctrl->mhi_dev);
  }
  
---- a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c
-+++ b/drivers/net/wireless/ath/ath12k/wifi7/wmi.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c b/drivers/net/wireless/ath/ath12k/wifi7/wmi.c
+--- a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wifi7/wmi.c	2026-12-30 00:17:28.720084686 +0800
 @@ -61,9 +61,10 @@
  void ath12k_wifi7_wmi_init_wcn7850(struct ath12k_base *ab,
  				   struct ath12k_wmi_resource_config_arg *config)
@@ -11663,8 +11861,9 @@
  	config->num_multicast_filter_entries = 0x20;
  	config->num_wow_filters = 0x16;
  	config->num_keep_alive_pattern = 0;
---- a/drivers/net/wireless/ath/ath12k/wmi.c
-+++ b/drivers/net/wireless/ath/ath12k/wmi.c
+diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.c b/drivers/net/wireless/ath/ath12k/wmi.c
+--- a/drivers/net/wireless/ath/ath12k/wmi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wmi.c	2027-01-01 13:33:04.998814789 +0800
 @@ -14,6 +14,7 @@
  #include <linux/uuid.h>
  #include <linux/time.h>
@@ -12360,8 +12559,9 @@
  	case WMI_OFFLOAD_BCN_TX_STATUS_EVENTID:
  		ath12k_bcn_tx_status_event(ab, skb);
  		break;
---- a/drivers/net/wireless/ath/ath12k/wmi.h
-+++ b/drivers/net/wireless/ath/ath12k/wmi.h
+diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.h b/drivers/net/wireless/ath/ath12k/wmi.h
+--- a/drivers/net/wireless/ath/ath12k/wmi.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/net/wireless/ath/ath12k/wmi.h	2026-12-30 15:01:27.244843330 +0800
 @@ -171,6 +171,8 @@
  #define WMI_APPEND_TO_EXISTING_CHAN_LIST_FLAG 1
  
@@ -12502,8 +12702,9 @@
  
  int ath12k_wmi_send_tpc_stats_request(struct ath12k *ar,
  				      enum wmi_halphy_ctrl_path_stats_id tpc_stats_type);
---- a/drivers/pci/controller/dwc/pcie-designware-host.c
-+++ b/drivers/pci/controller/dwc/pcie-designware-host.c
+diff -uNr a/drivers/pci/controller/dwc/pcie-designware-host.c b/drivers/pci/controller/dwc/pcie-designware-host.c
+--- a/drivers/pci/controller/dwc/pcie-designware-host.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/pci/controller/dwc/pcie-designware-host.c	2026-12-30 14:59:45.440354240 +0800
 @@ -9,6 +9,9 @@
   */
  
@@ -12589,8 +12790,9 @@
  	ret = dw_pcie_start_link(pci);
  	if (ret)
  		goto err_deinit;
---- a/drivers/pci/controller/dwc/pcie-designware.h
-+++ b/drivers/pci/controller/dwc/pcie-designware.h
+diff -uNr a/drivers/pci/controller/dwc/pcie-designware.h b/drivers/pci/controller/dwc/pcie-designware.h
+--- a/drivers/pci/controller/dwc/pcie-designware.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/pci/controller/dwc/pcie-designware.h	2026-12-24 16:13:33.641477527 +0800
 @@ -472,6 +472,7 @@
  	bool			native_ecam;
  	bool                    skip_l23_ready;
@@ -12606,8 +12808,9 @@
 +
 +bool qcom_pcie_u60_get_ep_off(void);
 +int qcom_pcie_u60_set_ep_off(bool off);
---- a/drivers/pci/controller/dwc/pcie-qcom.c
-+++ b/drivers/pci/controller/dwc/pcie-qcom.c
+diff -uNr a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+--- a/drivers/pci/controller/dwc/pcie-qcom.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/pci/controller/dwc/pcie-qcom.c	2026-12-30 14:59:45.441354245 +0800
 @@ -29,6 +29,7 @@
  #include <linux/pm_runtime.h>
  #include <linux/platform_device.h>
@@ -13031,8 +13234,9 @@
  	{ .compatible = "qcom,pcie-sm8150", .data = &cfg_1_9_0 },
  	{ .compatible = "qcom,pcie-sm8250", .data = &cfg_1_9_0 },
  	{ .compatible = "qcom,pcie-sm8350", .data = &cfg_1_9_0 },
---- a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
-+++ b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
+diff -uNr a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
+--- a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c	2026-12-30 23:46:15.220330494 +0800
 @@ -4,6 +4,7 @@
   */
  
@@ -13176,8 +13380,9 @@
  	eusb2_repeater_exit(rptr->phy);
  }
  
---- a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c
-+++ b/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c
+diff -uNr a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c b/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c	2026-12-16 20:28:07.883493681 +0800
 @@ -5057,6 +5057,207 @@
  	.phy_status             = PHYSTATUS_4_20,
  };
@@ -13396,8 +13601,9 @@
  		.compatible = "qcom,sm8150-qmp-gen3x1-pcie-phy",
  		.data = &sm8250_qmp_gen3x1_pciephy_cfg,
  	}, {
---- a/drivers/pmdomain/qcom/rpmhpd.c
-+++ b/drivers/pmdomain/qcom/rpmhpd.c
+diff -uNr a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
+--- a/drivers/pmdomain/qcom/rpmhpd.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/pmdomain/qcom/rpmhpd.c	2026-12-24 17:02:05.625496233 +0800
 @@ -51,6 +51,8 @@
  	unsigned int	corner;
  	unsigned int	active_corner;
@@ -13493,8 +13699,9 @@
  static struct platform_driver rpmhpd_driver = {
  	.driver = {
  		.name = "qcom-rpmhpd",
---- a/drivers/power/reset/nvmem-reboot-mode.c
-+++ b/drivers/power/reset/nvmem-reboot-mode.c
+diff -uNr a/drivers/power/reset/nvmem-reboot-mode.c b/drivers/power/reset/nvmem-reboot-mode.c
+--- a/drivers/power/reset/nvmem-reboot-mode.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/power/reset/nvmem-reboot-mode.c	2026-12-18 12:18:11.195333260 +0800
 @@ -61,8 +61,16 @@
  	}
  
@@ -13513,8 +13720,9 @@
  
  	return ret;
  }
---- a/drivers/power/reset/reboot-mode.c
-+++ b/drivers/power/reset/reboot-mode.c
+diff -uNr a/drivers/power/reset/reboot-mode.c b/drivers/power/reset/reboot-mode.c
+--- a/drivers/power/reset/reboot-mode.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/power/reset/reboot-mode.c	2026-12-26 16:50:44.392605560 +0800
 @@ -108,6 +108,9 @@
  	unsigned int magic;
  
@@ -13525,16 +13733,286 @@
  	magic = get_reboot_mode_magic(reboot, cmd);
  	if (magic)
  		reboot->write(reboot, magic);
---- a/drivers/power/supply/Makefile
-+++ b/drivers/power/supply/Makefile
+diff -uNr a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+--- a/drivers/power/supply/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/power/supply/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -135,3 +135,4 @@
  obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
  obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
  obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
 +obj-y += mu5250_power.o
---- a/drivers/remoteproc/qcom_q6v5_pas.c
-+++ b/drivers/remoteproc/qcom_q6v5_pas.c
-@@ -1715,6 +1715,30 @@
+diff -uNr a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+--- a/drivers/remoteproc/qcom_q6v5_pas.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/remoteproc/qcom_q6v5_pas.c	2027-01-02 15:45:47.830922927 +0800
+@@ -111,6 +111,7 @@
+ 	int region_assign_idx;
+ 	int region_assign_count;
+ 	bool region_assign_shared;
++	bool region_assigned; /* U60_PAS_REGION_RECLAIM_SSR */
+ 	int region_assign_vmid;
+ 	u64 region_assign_owners[MAX_ASSIGN_COUNT];
+ 
+@@ -198,6 +199,9 @@
+ 	}
+ }
+ 
++static int qcom_pas_assign_memory_region(struct qcom_pas *pas);
++static void qcom_pas_unassign_memory_region(struct qcom_pas *pas);
++
+ static int qcom_pas_shutdown_poll_decrypt(struct qcom_pas *pas)
+ {
+ 	unsigned int retry_num = 50;
+@@ -206,7 +210,7 @@
+ 	do {
+ 		msleep(QCOM_PAS_DECRYPT_SHUTDOWN_DELAY_MS);
+ 		ret = qcom_pas_shutdown(pas->pas_id);
+-	} while (ret == -EINVAL && --retry_num);
++	} while ((ret == -EINVAL || ret == -EBUSY) && --retry_num);
+ 
+ 	return ret;
+ }
+@@ -222,12 +226,16 @@
+ 	 * here.
+ 	 */
+ 	qcom_pas_metadata_release(pas->pas_ctx);
+-	if (pas->dtb_pas_id)
++	if (pas->dtb_pas_id) {
+ 		qcom_pas_metadata_release(pas->dtb_pas_ctx);
++		release_firmware(pas->dtb_firmware);
++		pas->dtb_firmware = NULL;
++	}
+ 
+ 	return 0;
+ }
+ 
++/* U60_PAS_DEFER_DTB_LOAD_TO_START */
+ static int qcom_pas_load(struct rproc *rproc, const struct firmware *fw)
+ {
+ 	struct qcom_pas *pas = rproc->priv;
+@@ -242,20 +250,14 @@
+ 		qcom_pas_shutdown(pas->lite_dtb_pas_id);
+ 
+ 	if (pas->dtb_pas_id) {
++		release_firmware(pas->dtb_firmware);
++		pas->dtb_firmware = NULL;
+ 		ret = request_firmware(&pas->dtb_firmware, pas->dtb_firmware_name, pas->dev);
+ 		if (ret) {
+ 			dev_err(pas->dev, "request_firmware failed for %s: %d\n",
+ 				pas->dtb_firmware_name, ret);
+ 			return ret;
+ 		}
+-
+-		ret = qcom_mdt_pas_load(pas->dtb_pas_ctx, pas->dtb_firmware,
+-					pas->dtb_firmware_name, &pas->dtb_mem_reloc);
+-		if (ret) {
+-			qcom_pas_metadata_release(pas->dtb_pas_ctx);
+-			release_firmware(pas->dtb_firmware);
+-			return ret;
+-		}
+ 	}
+ 
+ 	return 0;
+@@ -282,9 +284,17 @@
+ 	struct qcom_pas *pas = rproc->priv;
+ 	int ret;
+ 
++	/* U60_PAS_START_STOP_SSR_LIFECYCLE */
+ 	ret = qcom_q6v5_prepare(&pas->q6v5);
+-	if (ret)
++	if (ret) {
++		release_firmware(pas->dtb_firmware);
++		pas->dtb_firmware = NULL;
+ 		return ret;
++	}
++
++	ret = qcom_pas_assign_memory_region(pas);
++	if (ret)
++		goto disable_irqs;
+ 
+ 	ret = qcom_pas_pds_enable(pas, pas->proxy_pds, pas->proxy_pd_count);
+ 	if (ret < 0)
+@@ -311,9 +321,20 @@
+ 	}
+ 
+ 	if (pas->dtb_pas_id) {
++		if (!pas->dtb_firmware) {
++			ret = -ENOENT;
++			goto disable_px_supply;
++		}
++		ret = qcom_mdt_pas_load(pas->dtb_pas_ctx, pas->dtb_firmware,
++					pas->dtb_firmware_name, &pas->dtb_mem_reloc);
++		release_firmware(pas->dtb_firmware);
++		pas->dtb_firmware = NULL;
++		if (ret)
++			goto release_pas_metadata;
++
+ 		ret = qcom_pas_map_carveout(rproc, pas->dtb_mem_phys, pas->dtb_mem_size);
+ 		if (ret)
+-			goto disable_px_supply;
++			goto release_pas_metadata;
+ 
+ 		ret = qcom_pas_prepare_and_auth_reset(pas->dtb_pas_ctx);
+ 		if (ret) {
+@@ -382,6 +403,10 @@
+ disable_irqs:
+ 	qcom_q6v5_unprepare(&pas->q6v5);
+ 
++	/* U60_PAS_START_DROP_DTB_FW */
++	release_firmware(pas->dtb_firmware);
++	pas->dtb_firmware = NULL;
++
+ 	/* firmware is used to pass reference from qcom_pas_start(), drop it now */
+ 	pas->firmware = NULL;
+ 
+@@ -412,15 +437,23 @@
+ 	if (ret == -ETIMEDOUT)
+ 		dev_err(pas->dev, "timed out on wait\n");
+ 
++	/* U60_PAS_STOP_PRESERVE_SHUTDOWN_ERR */
+ 	ret = qcom_pas_shutdown(pas->pas_id);
+-	if (ret && pas->decrypt_shutdown)
++	if ((ret == -EINVAL || ret == -EBUSY) && pas->decrypt_shutdown)
+ 		ret = qcom_pas_shutdown_poll_decrypt(pas);
+ 
+ 	if (ret)
+ 		dev_err(pas->dev, "failed to shutdown: %d\n", ret);
+ 
+ 	if (pas->dtb_pas_id) {
++		unsigned int dtb_tries = 50;
++
+ 		dtb_ret = qcom_pas_shutdown(pas->dtb_pas_id);
++		while ((dtb_ret == -EINVAL || dtb_ret == -EBUSY) &&
++		       pas->decrypt_shutdown && --dtb_tries) {
++			msleep(QCOM_PAS_DECRYPT_SHUTDOWN_DELAY_MS);
++			dtb_ret = qcom_pas_shutdown(pas->dtb_pas_id);
++		}
+ 		if (dtb_ret)
+ 			dev_err(pas->dev, "failed to shutdown dtb: %d\n", dtb_ret);
+ 
+@@ -432,12 +465,20 @@
+ 
+ 	qcom_pas_unmap_carveout(rproc, pas->mem_phys, pas->mem_size);
+ 
++	/* U60_PAS_STOP_UNASSIGN_EXT_DSM */
++	if (!ret && pas->dtb_pas_id == 0x26)
++		qcom_pas_unassign_memory_region(pas);
++
+ 	handover = qcom_q6v5_unprepare(&pas->q6v5);
+ 	if (handover)
+ 		qcom_pas_handover(&pas->q6v5);
+ 
+-	if (pas->smem_host_id)
+-		ret = qcom_smem_bust_hwspin_lock_by_host(pas->smem_host_id);
++	if (pas->smem_host_id) {
++		int lock_ret = qcom_smem_bust_hwspin_lock_by_host(pas->smem_host_id);
++
++		if (!ret)
++			ret = lock_ret;
++	}
+ 
+ 	return ret;
+ }
+@@ -673,15 +714,26 @@
+ 		return 1;
+ 	}
+ 
+-	for (i = 0; i < num_pds; i++) {
+-		devs[i] = dev_pm_domain_attach_by_name(dev, pd_names[i]);
+-		if (IS_ERR_OR_NULL(devs[i])) {
+-			ret = PTR_ERR(devs[i]) ? : -ENODATA;
+-			goto unroll_attach;
++	/* U60_PAS_PDS_ATTACH_OPTIONAL_MX */
++	{
++		int attached = 0;
++
++		for (i = 0; i < num_pds; i++) {
++			if (!strcmp(pd_names[i], "mx") &&
++			    of_property_match_string(dev->of_node,
++						     "power-domain-names", "mx") < 0)
++				continue;
++			devs[attached] = dev_pm_domain_attach_by_name(dev, pd_names[i]);
++			if (IS_ERR_OR_NULL(devs[attached])) {
++				ret = PTR_ERR(devs[attached]) ? : -ENODATA;
++				i = attached;
++				goto unroll_attach;
++			}
++			attached++;
+ 		}
+-	}
+ 
+-	return num_pds;
++		return attached;
++	}
+ 
+ unroll_attach:
+ 	for (i--; i >= 0; i--)
+@@ -752,7 +804,8 @@
+ 	int offset;
+ 	int ret;
+ 
+-	if (!pas->region_assign_idx)
++	/* U60_PAS_ASSIGN_IDEMPOTENT_SSR */
++	if (!pas->region_assign_idx || pas->region_assigned)
+ 		return 0;
+ 
+ 	for (offset = 0; offset < pas->region_assign_count; ++offset) {
+@@ -764,7 +817,7 @@
+ 		if (ret) {
+ 			dev_err(pas->dev, "unable to resolve shareable memory-region index %d\n",
+ 				offset);
+-			return ret;
++			goto unroll_assigned;
+ 		}
+ 
+ 		if (pas->region_assign_shared)  {
+@@ -789,11 +842,27 @@
+ 					  perm, perm_size);
+ 		if (ret < 0) {
+ 			dev_err(pas->dev, "assign memory %d failed\n", offset);
+-			return ret;
++			goto unroll_assigned;
+ 		}
+ 	}
+ 
++	pas->region_assigned = true;
+ 	return 0;
++
++unroll_assigned:
++	if (!pas->region_assign_shared) {
++		struct qcom_scm_vmperm hlos_perm = {
++			.vmid = QCOM_SCM_VMID_HLOS,
++			.perm = QCOM_SCM_PERM_RW,
++		};
++
++		while (--offset >= 0)
++			qcom_scm_assign_mem(pas->region_assign_phys[offset],
++					    pas->region_assign_size[offset],
++					    &pas->region_assign_owners[offset],
++					    &hlos_perm, 1);
++	}
++	return ret;
+ }
+ 
+ static void qcom_pas_unassign_memory_region(struct qcom_pas *pas)
+@@ -802,7 +871,8 @@
+ 	int offset;
+ 	int ret;
+ 
+-	if (!pas->region_assign_idx || pas->region_assign_shared)
++	if (!pas->region_assign_idx || pas->region_assign_shared ||
++	    !pas->region_assigned)
+ 		return;
+ 
+ 	for (offset = 0; offset < pas->region_assign_count; ++offset) {
+@@ -816,6 +886,7 @@
+ 		if (ret < 0)
+ 			dev_err(pas->dev, "unassign memory %d failed\n", offset);
+ 	}
++	pas->region_assigned = false;
+ }
+ 
+ static int qcom_pas_probe(struct platform_device *pdev)
+@@ -1715,6 +1786,32 @@
  	.region_assign_vmid = QCOM_SCM_VMID_CDSP,
  };
  
@@ -13546,9 +14024,11 @@
 +	.dtb_pas_id = 0x26,
 +	.minidump_id = 3,
 +	.auto_boot = false,
-+	.decrypt_shutdown = false, /* U60_MPSS_NO_DECRYPT_SHUTDOWN */
++	.decrypt_shutdown = true, /* U60_MPSS_NO_DECRYPT_SHUTDOWN */ /* U60_MPSS_DECRYPT_SHUTDOWN_POLL_EINVAL */
++	/* U60_MPSS_PROXY_PD_MX */
 +	.proxy_pd_names = (char*[]){
 +		"cx",
++		"mx",
 +		"mss",
 +		NULL
 +	},
@@ -13565,7 +14045,7 @@
  static const struct qcom_pas_data sm8650_mpss_resource = {
  	.crash_reason_smem = 421,
  	.firmware_name = "modem.mdt",
-@@ -1871,7 +1895,7 @@
+@@ -1871,7 +1968,7 @@
  	{ .compatible = "qcom,sdm845-cdsp-pas", .data = &sdm845_cdsp_resource_init },
  	{ .compatible = "qcom,sdm845-slpi-pas", .data = &sdm845_slpi_resource_init },
  	{ .compatible = "qcom,sdx55-mpss-pas", .data = &sdx55_mpss_resource },
@@ -13574,16 +14054,18 @@
  	{ .compatible = "qcom,shikra-cdsp-pas", .data = &shikra_cdsp_resource },
  	{ .compatible = "qcom,shikra-lpaicp-pas", .data = &shikra_lpaicp_resource },
  	{ .compatible = "qcom,shikra-mpss-pas", .data = &shikra_mpss_resource },
---- a/drivers/soc/qcom/Makefile
-+++ b/drivers/soc/qcom/Makefile
+diff -uNr a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
+--- a/drivers/soc/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/soc/qcom/Makefile	2026-12-16 22:39:41.762494644 +0800
 @@ -41,3 +41,5 @@
  obj-$(CONFIG_QCOM_INLINE_CRYPTO_ENGINE)	+= qcom_ice.o
  obj-$(CONFIG_QCOM_PBS) +=	qcom-pbs.o
  obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o
 +obj-y += mu5250_glink_pkt.o
 +obj-y += mu5250_audio_bridge.o
---- a/drivers/soc/qcom/llcc-qcom.c
-+++ b/drivers/soc/qcom/llcc-qcom.c
+diff -uNr a/drivers/soc/qcom/llcc-qcom.c b/drivers/soc/qcom/llcc-qcom.c
+--- a/drivers/soc/qcom/llcc-qcom.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/soc/qcom/llcc-qcom.c	2026-12-29 17:42:12.547707132 +0800
 @@ -3145,6 +3145,51 @@
  	},
  };
@@ -13674,8 +14156,9 @@
  	{ .compatible = "qcom,shikra-llcc", .data = &shikra_cfgs },
  	{ .compatible = "qcom,sm6350-llcc", .data = &sm6350_cfgs },
  	{ .compatible = "qcom,sm7150-llcc", .data = &sm7150_cfgs },
---- a/drivers/soc/qcom/pmic_glink.c
-+++ b/drivers/soc/qcom/pmic_glink.c
+diff -uNr a/drivers/soc/qcom/pmic_glink.c b/drivers/soc/qcom/pmic_glink.c
+--- a/drivers/soc/qcom/pmic_glink.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/soc/qcom/pmic_glink.c	2026-12-16 21:48:05.434194066 +0800
 @@ -254,7 +254,9 @@
  				     "no pmic_glink device to attach to\n");
  
@@ -13696,8 +14179,9 @@
  	{ .compatible = "qcom,glymur-pmic-glink", .data = &pmic_glink_soccp_data },
  	{ .compatible = "qcom,kaanapali-pmic-glink", .data = &pmic_glink_soccp_data },
  	{ .compatible = "qcom,pmic-glink", .data = &pmic_glink_adsp_data },
---- a/drivers/soc/qcom/qmi_interface.c
-+++ b/drivers/soc/qcom/qmi_interface.c
+diff -uNr a/drivers/soc/qcom/qmi_interface.c b/drivers/soc/qcom/qmi_interface.c
+--- a/drivers/soc/qcom/qmi_interface.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/soc/qcom/qmi_interface.c	2026-12-16 19:19:50.445282928 +0800
 @@ -404,8 +404,15 @@
  			break;
  	}
@@ -13715,15 +14199,33 @@
  
  	dest = kzalloc(handler->decoded_size, GFP_KERNEL);
  	if (!dest)
---- a/drivers/thermal/qcom/Makefile
-+++ b/drivers/thermal/qcom/Makefile
+diff -uNr a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
+--- a/drivers/soc/qcom/smp2p.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/soc/qcom/smp2p.c	2027-01-02 14:59:45.301389832 +0800
+@@ -734,7 +734,11 @@
+ 	 * do not have proper autosleep feature may want to handle it with
+ 	 * other wakeup events (e.g. Power button) instead waking up immediately.
+ 	 */
+-	device_set_wakeup_capable(&pdev->dev, true);
++	/* U60_SMP2P_DT_WAKEUP_SOURCE */
++	if (of_property_read_bool(pdev->dev.of_node, "wakeup-source"))
++		device_init_wakeup(&pdev->dev, true);
++	else
++		device_set_wakeup_capable(&pdev->dev, true);
+ 
+ 	ret = dev_pm_set_wake_irq(&pdev->dev, irq);
+ 	if (ret)
+diff -uNr a/drivers/thermal/qcom/Makefile b/drivers/thermal/qcom/Makefile
+--- a/drivers/thermal/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/thermal/qcom/Makefile	2026-12-17 18:36:15.922367339 +0800
 @@ -8,3 +8,4 @@
  obj-$(CONFIG_QCOM_SPMI_MBG_TM) += qcom-spmi-mbg-tm.o
  obj-$(CONFIG_QCOM_SPMI_TEMP_ALARM)	+= qcom-spmi-temp-alarm.o
  obj-$(CONFIG_QCOM_LMH)		+= lmh.o
 +obj-y += mu5250_qmi_thermal.o
---- a/drivers/usb/dwc3/core.c
-+++ b/drivers/usb/dwc3/core.c
+diff -uNr a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
+--- a/drivers/usb/dwc3/core.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/dwc3/core.c	2026-12-30 23:46:15.224330518 +0800
 @@ -36,6 +36,7 @@
  #include <linux/usb/of.h>
  #include <linux/usb/otg.h>
@@ -13780,8 +14282,9 @@
  		dwc3_core_exit(dwc);
  		break;
  	case DWC3_GCTL_PRTCAP_HOST:
---- a/drivers/usb/dwc3/core.h
-+++ b/drivers/usb/dwc3/core.h
+diff -uNr a/drivers/usb/dwc3/core.h b/drivers/usb/dwc3/core.h
+--- a/drivers/usb/dwc3/core.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/dwc3/core.h	2026-12-26 02:30:48.803060383 +0800
 @@ -802,6 +802,9 @@
  	/* For isochronous START TRANSFER workaround only */
  	u8			combo_num;
@@ -13802,8 +14305,9 @@
  	struct dwc3_ep		*eps[DWC3_ENDPOINTS_NUM];
  
  	struct usb_gadget	*gadget;
---- a/drivers/usb/dwc3/dwc3-qcom.c
-+++ b/drivers/usb/dwc3/dwc3-qcom.c
+diff -uNr a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+--- a/drivers/usb/dwc3/dwc3-qcom.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/dwc3/dwc3-qcom.c	2026-12-30 23:47:42.989870240 +0800
 @@ -19,6 +19,7 @@
  #include <linux/iopoll.h>
  #include <linux/usb/hcd.h>
@@ -14355,8 +14859,9 @@
  	.driver		= {
  		.name	= "dwc3-qcom",
  		.pm	= pm_ptr(&dwc3_qcom_dev_pm_ops),
---- a/drivers/usb/dwc3/gadget.c
-+++ b/drivers/usb/dwc3/gadget.c
+diff -uNr a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+--- a/drivers/usb/dwc3/gadget.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/dwc3/gadget.c	2026-12-30 23:47:42.988870233 +0800
 @@ -21,6 +21,7 @@
  
  #include <linux/usb/ch9.h>
@@ -14848,8 +15353,9 @@
 +	spin_unlock_irqrestore(&dwc->lock, flags);
 +}
 +EXPORT_SYMBOL_GPL(dwc3_u60_gsi_stop_transfers_atomic);
---- a/drivers/usb/gadget/function/f_ecm.c
-+++ b/drivers/usb/gadget/function/f_ecm.c
+diff -uNr a/drivers/usb/gadget/function/f_ecm.c b/drivers/usb/gadget/function/f_ecm.c
+--- a/drivers/usb/gadget/function/f_ecm.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/gadget/function/f_ecm.c	2026-12-26 15:52:06.760449318 +0800
 @@ -20,8 +20,16 @@
  
  #include "u_ether.h"
@@ -14953,8 +15459,9 @@
  	config_group_init_type_name(&opts->func_inst.group, "", &ecm_func_type);
  
  	return &opts->func_inst;
---- a/drivers/usb/gadget/function/f_rndis.c
-+++ b/drivers/usb/gadget/function/f_rndis.c
+diff -uNr a/drivers/usb/gadget/function/f_rndis.c b/drivers/usb/gadget/function/f_rndis.c
+--- a/drivers/usb/gadget/function/f_rndis.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/gadget/function/f_rndis.c	2026-12-26 15:52:06.761449325 +0800
 @@ -26,8 +26,11 @@
  #include "u_ether_configfs.h"
  #include "u_rndis.h"
@@ -15088,8 +15595,9 @@
  	NULL,
  };
  
---- a/drivers/usb/gadget/function/rndis.c
-+++ b/drivers/usb/gadget/function/rndis.c
+diff -uNr a/drivers/usb/gadget/function/rndis.c b/drivers/usb/gadget/function/rndis.c
+--- a/drivers/usb/gadget/function/rndis.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/gadget/function/rndis.c	2026-12-26 02:31:51.829337510 +0800
 @@ -37,6 +37,7 @@
  
  #undef	VERBOSE_DEBUG
@@ -15135,8 +15643,9 @@
  	resp->AFListOffset = cpu_to_le32(0);
  	resp->AFListSize = cpu_to_le32(0);
  
---- a/drivers/usb/gadget/function/u_ether.c
-+++ b/drivers/usb/gadget/function/u_ether.c
+diff -uNr a/drivers/usb/gadget/function/u_ether.c b/drivers/usb/gadget/function/u_ether.c
+--- a/drivers/usb/gadget/function/u_ether.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/gadget/function/u_ether.c	2026-12-26 02:31:51.829337510 +0800
 @@ -22,6 +22,7 @@
  #include <linux/string_helpers.h>
  #include <linux/usb/composite.h>
@@ -15220,8 +15729,9 @@
  	/* finish forgetting about this USB link episode */
  	dev->header_len = 0;
  	dev->unwrap = NULL;
---- a/drivers/usb/gadget/function/u_ether.h
-+++ b/drivers/usb/gadget/function/u_ether.h
+diff -uNr a/drivers/usb/gadget/function/u_ether.h b/drivers/usb/gadget/function/u_ether.h
+--- a/drivers/usb/gadget/function/u_ether.h	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/gadget/function/u_ether.h	2026-12-26 02:31:51.828337505 +0800
 @@ -80,6 +80,7 @@
  	void				(*open)(struct gether *);
  	void				(*close)(struct gether *);
@@ -15230,8 +15740,9 @@
  };
  
  #define	DEFAULT_FILTER	(USB_CDC_PACKET_TYPE_BROADCAST \
---- a/drivers/usb/typec/ucsi/ucsi.c
-+++ b/drivers/usb/typec/ucsi/ucsi.c
+diff -uNr a/drivers/usb/typec/ucsi/ucsi.c b/drivers/usb/typec/ucsi/ucsi.c
+--- a/drivers/usb/typec/ucsi/ucsi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/typec/ucsi/ucsi.c	2026-12-30 23:46:15.221330500 +0800
 @@ -37,6 +37,24 @@
   */
  #define UCSI_SWAP_TIMEOUT_MS	5000
@@ -15319,8 +15830,9 @@
  	}
  
  	if (con->partner && UCSI_CONSTAT(con, PWR_OPMODE) == UCSI_CONSTAT_PWR_OPMODE_PD) {
---- a/drivers/usb/typec/ucsi/ucsi_glink.c
-+++ b/drivers/usb/typec/ucsi/ucsi_glink.c
+diff -uNr a/drivers/usb/typec/ucsi/ucsi_glink.c b/drivers/usb/typec/ucsi/ucsi_glink.c
+--- a/drivers/usb/typec/ucsi/ucsi_glink.c	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/usb/typec/ucsi/ucsi_glink.c	2026-12-17 18:36:15.986367586 +0800
 @@ -7,6 +7,7 @@
  #include <linux/module.h>
  #include <linux/mutex.h>
@@ -15393,15 +15905,17 @@
  
  	ucsi_set_drvdata(ucsi->ucsi, ucsi);
  
---- a/drivers/watchdog/Makefile
-+++ b/drivers/watchdog/Makefile
+diff -uNr a/drivers/watchdog/Makefile b/drivers/watchdog/Makefile
+--- a/drivers/watchdog/Makefile	2026-12-14 18:18:42.000000000 +0800
++++ b/drivers/watchdog/Makefile	2026-12-16 15:40:30.022543963 +0800
 @@ -244,3 +244,4 @@
  obj-$(CONFIG_RAVE_SP_WATCHDOG) += rave-sp-wdt.o
  obj-$(CONFIG_STPMIC1_WATCHDOG) += stpmic1_wdt.o
  obj-$(CONFIG_SL28CPLD_WATCHDOG) += sl28cpld_wdt.o
 +obj-y += qcom_gunyah_failsafe.o
---- a/include/linux/skbuff.h
-+++ b/include/linux/skbuff.h
+diff -uNr a/include/linux/skbuff.h b/include/linux/skbuff.h
+--- a/include/linux/skbuff.h	2026-12-14 18:18:42.000000000 +0800
++++ b/include/linux/skbuff.h	2026-12-17 21:49:23.268961855 +0800
 @@ -1023,6 +1023,7 @@
  #endif
  #ifdef CONFIG_NET_EGRESS
@@ -15410,8 +15924,9 @@
  #endif
  #ifdef CONFIG_SKB_DECRYPTED
  	__u8			decrypted:1;
---- a/include/net/mac80211.h
-+++ b/include/net/mac80211.h
+diff -uNr a/include/net/mac80211.h b/include/net/mac80211.h
+--- a/include/net/mac80211.h	2026-12-14 18:18:42.000000000 +0800
++++ b/include/net/mac80211.h	2026-12-30 14:59:45.444354258 +0800
 @@ -8231,4 +8231,12 @@
   * Return: 0 if success and non-zero on error
   */
@@ -15425,8 +15940,9 @@
 +				     u64 *rx_res_rej, u64 *rx_req,
 +				     u64 *rx_teardown);
  #endif /* MAC80211_H */
---- a/net/core/dev.c
-+++ b/net/core/dev.c
+diff -uNr a/net/core/dev.c b/net/core/dev.c
+--- a/net/core/dev.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/core/dev.c	2026-12-17 21:49:23.272961832 +0800
 @@ -4913,7 +4913,8 @@
  
  	tcx_set_ingress(skb, false);
@@ -15448,8 +15964,9 @@
  	skb_reset_redirect(skb);
  skip_classify:
  	if (pfmemalloc && !skb_pfmemalloc_protocol(skb)) {
---- a/net/ipv4/tcp_input.c
-+++ b/net/ipv4/tcp_input.c
+diff -uNr a/net/ipv4/tcp_input.c b/net/ipv4/tcp_input.c
+--- a/net/ipv4/tcp_input.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/ipv4/tcp_input.c	2026-12-31 08:23:36.177488770 +0800
 @@ -83,6 +83,10 @@
  #include <linux/jump_label_ratelimit.h>
  #include <net/busy_poll.h>
@@ -15545,8 +16062,9 @@
  	/* Initialize congestion control unless BPF initialized it already: */
  	if (!icsk->icsk_ca_initialized)
  		tcp_init_congestion_control(sk);
---- a/net/mac80211/agg-rx.c
-+++ b/net/mac80211/agg-rx.c
+diff -uNr a/net/mac80211/agg-rx.c b/net/mac80211/agg-rx.c
+--- a/net/mac80211/agg-rx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/agg-rx.c	2026-12-30 16:31:23.727431802 +0800
 @@ -199,7 +199,8 @@
  	struct ieee802_11_elems *elems;
  	u8 buf_size_1k, data = 0;
@@ -15557,8 +16075,9 @@
  		return 0;
  
  	if (elem_len <= 0)
---- a/net/mac80211/agg-tx.c
-+++ b/net/mac80211/agg-tx.c
+diff -uNr a/net/mac80211/agg-tx.c b/net/mac80211/agg-tx.c
+--- a/net/mac80211/agg-tx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/agg-tx.c	2026-12-30 16:31:23.727431802 +0800
 @@ -95,7 +95,8 @@
  	mgmt->u.action.addba_req.start_seq_num =
  					cpu_to_le16(start_seq_num << 4);
@@ -15579,8 +16098,9 @@
  	buf_size = min(buf_size, local->hw.max_tx_aggregation_subframes);
  
  	txq = sta->sta.txq[tid];
---- a/net/mac80211/airtime.c
-+++ b/net/mac80211/airtime.c
+diff -uNr a/net/mac80211/airtime.c b/net/mac80211/airtime.c
+--- a/net/mac80211/airtime.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/airtime.c	2026-12-28 18:11:11.620246188 +0800
 @@ -807,7 +807,8 @@
  		agg_shift = 3;
  	else if (duration > 70 * 1024) /* <= VHT20 MCS5 2S */
@@ -15642,8 +16162,9 @@
  
  	rateidx = basic_rates ? ffs(basic_rates) - 1 : 0;
  	rate = sband->bitrates[rateidx].bitrate;
---- a/net/mac80211/ap.c
-+++ b/net/mac80211/ap.c
+diff -uNr a/net/mac80211/ap.c b/net/mac80211/ap.c
+--- a/net/mac80211/ap.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/ap.c	2026-12-30 15:00:56.274678522 +0800
 @@ -9,6 +9,210 @@
  #include "driver-ops.h"
  #include "ieee80211_i.h"
@@ -15872,8 +16393,9 @@
  		}
  		break;
  	case WLAN_CATEGORY_PROTECTED_UHR:
---- a/net/mac80211/cfg.c
-+++ b/net/mac80211/cfg.c
+diff -uNr a/net/mac80211/cfg.c b/net/mac80211/cfg.c
+--- a/net/mac80211/cfg.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/cfg.c	2026-12-28 03:49:14.472385236 +0800
 @@ -2291,7 +2291,10 @@
  {
  	struct ieee80211_supported_band *sband = NULL;
@@ -15923,8 +16445,9 @@
  
  	ret = ieee80211_sta_allocate_link(sta, params->link_id);
  	if (ret)
---- a/net/mac80211/main.c
-+++ b/net/mac80211/main.c
+diff -uNr a/net/mac80211/main.c b/net/mac80211/main.c
+--- a/net/mac80211/main.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/main.c	2026-12-30 16:43:51.580995295 +0800
 @@ -987,17 +987,18 @@
  	spin_lock_init(&local->queue_stop_reason_lock);
  
@@ -15959,8 +16482,9 @@
  			return false;
  
  		/* mac80211 doesn't support more than one IBSS interface */
---- a/net/mac80211/offchannel.c
-+++ b/net/mac80211/offchannel.c
+diff -uNr a/net/mac80211/offchannel.c b/net/mac80211/offchannel.c
+--- a/net/mac80211/offchannel.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/offchannel.c	2026-12-28 01:46:16.927682828 +0800
 @@ -868,6 +868,10 @@
  		    mgmt->u.action.category == WLAN_CATEGORY_PUBLIC ||
  		    mgmt->u.action.category == WLAN_CATEGORY_SELF_PROTECTED ||
@@ -15989,8 +16513,9 @@
  					link_id = i;
  
  				break;
---- a/net/mac80211/rx.c
-+++ b/net/mac80211/rx.c
+diff -uNr a/net/mac80211/rx.c b/net/mac80211/rx.c
+--- a/net/mac80211/rx.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/rx.c	2026-12-30 14:59:45.445354263 +0800
 @@ -3902,23 +3902,27 @@
  		if (len < IEEE80211_MIN_ACTION_SIZE(action_code))
  			break;
@@ -16137,8 +16662,9 @@
  	if (cfg80211_rx_mgmt_ext(&rx->sdata->wdev, &info)) {
  		if (rx->sta)
  			rx->link_sta->rx_stats.packets++;
---- a/net/mac80211/sta_info.c
-+++ b/net/mac80211/sta_info.c
+diff -uNr a/net/mac80211/sta_info.c b/net/mac80211/sta_info.c
+--- a/net/mac80211/sta_info.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/sta_info.c	2026-12-28 02:15:13.602035342 +0800
 @@ -19,6 +19,7 @@
  #include <linux/rtnetlink.h>
  
@@ -16251,8 +16777,9 @@
  }
  
  int ieee80211_sta_allocate_link(struct sta_info *sta, unsigned int link_id)
---- a/net/mac80211/status.c
-+++ b/net/mac80211/status.c
+diff -uNr a/net/mac80211/status.c b/net/mac80211/status.c
+--- a/net/mac80211/status.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/mac80211/status.c	2026-12-28 18:27:09.429783941 +0800
 @@ -663,6 +663,7 @@
  						      is_valid_ack_signal,
  						      GFP_ATOMIC);
@@ -16313,8 +16840,9 @@
  		rcu_read_unlock();
  	}
  
---- a/net/netfilter/nf_flow_table_ip.c
-+++ b/net/netfilter/nf_flow_table_ip.c
+diff -uNr a/net/netfilter/nf_flow_table_ip.c b/net/netfilter/nf_flow_table_ip.c
+--- a/net/netfilter/nf_flow_table_ip.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/netfilter/nf_flow_table_ip.c	2026-12-17 21:49:23.269961849 +0800
 @@ -747,8 +747,21 @@
  	}
  
@@ -16339,8 +16867,9 @@
  	dev_queue_xmit(skb);
  }
  
---- a/net/netfilter/nf_flow_table_path.c
-+++ b/net/netfilter/nf_flow_table_path.c
+diff -uNr a/net/netfilter/nf_flow_table_path.c b/net/netfilter/nf_flow_table_path.c
+--- a/net/netfilter/nf_flow_table_path.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/netfilter/nf_flow_table_path.c	2026-12-17 20:24:19.164329094 +0800
 @@ -3,6 +3,7 @@
  #include <linux/module.h>
  #include <linux/init.h>
@@ -16361,8 +16890,9 @@
  	if (!nft_flowtable_find_dev(info->dev, ft))
  		goto err_out;
  
---- a/net/qrtr/af_qrtr.c
-+++ b/net/qrtr/af_qrtr.c
+diff -uNr a/net/qrtr/af_qrtr.c b/net/qrtr/af_qrtr.c
+--- a/net/qrtr/af_qrtr.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/qrtr/af_qrtr.c	2027-01-02 14:59:45.303389844 +0800
 @@ -5,6 +5,7 @@
   */
  #include <linux/module.h>
@@ -16371,7 +16901,7 @@
  #include <linux/qrtr.h>
  #include <linux/termios.h>	/* For TIOCINQ/OUTQ */
  #include <linux/spinlock.h>
-@@ -142,8 +143,59 @@
+@@ -142,8 +143,84 @@
  	struct sk_buff_head rx_queue;
  	struct list_head item;
  	struct delayed_work say_hello;
@@ -16382,6 +16912,31 @@
 +	} u60_wake_ports[16];
  };
  
++/* U60_QRTR_LOCAL_IPA_PORT_TRACK */
++static u32 u60_local_ipa_qmi_port;
++
++static void u60_qrtr_track_local_ctrl(int type, const struct sk_buff *skb)
++{
++	const struct qrtr_ctrl_pkt *pkt;
++	u32 srv_node, srv_svc, srv_port;
++
++	if ((type != QRTR_TYPE_NEW_SERVER && type != QRTR_TYPE_DEL_SERVER) ||
++	    !skb || skb->len < sizeof(*pkt))
++		return;
++
++	pkt = (const struct qrtr_ctrl_pkt *)skb->data;
++	srv_node = le32_to_cpu(pkt->server.node);
++	srv_svc = le32_to_cpu(pkt->server.service);
++	srv_port = le32_to_cpu(pkt->server.port);
++	if (srv_svc != 0x31 || !srv_port || srv_node != qrtr_local_nid)
++		return;
++
++	if (type == QRTR_TYPE_NEW_SERVER)
++		WRITE_ONCE(u60_local_ipa_qmi_port, srv_port);
++	else if (READ_ONCE(u60_local_ipa_qmi_port) == srv_port)
++		WRITE_ONCE(u60_local_ipa_qmi_port, 0);
++}
++
 +static void u60_qrtr_track_wake_server(struct qrtr_node *node, u32 svc, u32 port, bool add)
 +{
 +	int i, free_idx = -1;
@@ -16389,7 +16944,7 @@
 +	if (!node || !port)
 +		return;
 +
-+	if (add && svc != 0x01 && svc != 0x05 && svc != 0x09 && svc != 0x0b)
++	if (add && svc != 0x01 && svc != 0x05 && svc != 0x09 && svc != 0x0b && svc != 0x31)
 +		return;
 +
 +	for (i = 0; i < ARRAY_SIZE(node->u60_wake_ports); i++) {
@@ -16431,7 +16986,7 @@
  /**
   * struct qrtr_tx_flow - tx flow control
   * @resume_tx: waiters for a resume tx from the remote
-@@ -197,6 +249,7 @@
+@@ -197,6 +274,7 @@
  
  	cancel_delayed_work_sync(&node->say_hello);
  
@@ -16439,7 +16994,7 @@
  	skb_queue_purge(&node->rx_queue);
  
  	/* Free tx flow counters */
-@@ -535,12 +588,20 @@
+@@ -535,12 +613,20 @@
  
  	qrtr_node_assign(node, cb->src_node);
  
@@ -16460,7 +17015,7 @@
  	}
  
  	if (cb->type == QRTR_TYPE_HELLO) {
-@@ -555,9 +616,38 @@
+@@ -555,9 +641,57 @@
  		if (!ipc)
  			goto err;
  
@@ -16468,28 +17023,47 @@
 -			qrtr_port_put(ipc);
 -			goto err;
 +		/* U60_QRTR_WAKEUP_EVENT_V3 */
++		/* U60_QRTR_WAKEUP_IPA_QMI_REQ_V4 */
 +		{
++			unsigned int wake_ms = 200;
 +			bool do_qrtr_wake = false;
 +
 +			/*
-+			 * Wake s2idle strictly on genuine QMI Indications (0x04) from
-+			 * actionable services: VOICE (0x09), WMS SMS (0x05: 0x0001),
-+			 * UIM SIM hotplug (0x0b: 0x0032), and WDS bearer (0x01: 0x0022).
-+			 * Never wake on QMI Responses (0x02), NAS/DSD RF telemetry, or
-+			 * non-QMI QRTR streams (diag-router / agm_server / csd_server).
++			 * Wake s2idle on:
++			 *  1) Modem -> AP QMI Requests (0x00) targeting AP's in-kernel
++			 *     IPA QMI service (0x31: INSTALL_FILTER_RULE 0x23, NOTIF 0x24,
++			 *     CONFIG_REQ 0x27, etc.) so 5G DS early bearer updates never
++			 *     stall behind a suspended IPA block.
++			 *  2) Genuine QMI Indications (0x04) from actionable services:
++			 *     VOICE (0x09), WMS SMS (0x05: 0x0001), UIM SIM hotplug
++			 *     (0x0b: 0x0032), WDS bearer (0x01: 0x0001/0x0022/0x0051),
++			 *     and IPA (0x31).
 +			 */
 +			if (node->nid != 7 && cb->type == QRTR_TYPE_DATA &&
-+			    cb->dst_port != QRTR_PORT_CTRL &&
-+			    skb->len >= 5 && skb->data[0] == 0x04) {
-+				u16 qmi_msg = (u16)skb->data[3] |
-+					      ((u16)skb->data[4] << 8);
-+				u32 svc = u60_qrtr_lookup_wake_svc(node, cb->src_port);
++			    cb->dst_port != QRTR_PORT_CTRL && skb->len >= 5) {
++				u8 pdu_type = skb->data[0];
++				u32 local_ipa = READ_ONCE(u60_local_ipa_qmi_port);
 +
-+				if (svc == 0x09 ||
-+				    (svc == 0x05 && qmi_msg == 0x0001) ||
-+				    (svc == 0x0b && qmi_msg == 0x0032) ||
-+				    (svc == 0x01 && qmi_msg == 0x0022))
++				if (pdu_type == 0x00 && local_ipa &&
++				    cb->dst_port == local_ipa) {
 +					do_qrtr_wake = true;
++					wake_ms = 500;
++				} else if (pdu_type == 0x04) {
++					u16 qmi_msg = (u16)skb->data[3] |
++						      ((u16)skb->data[4] << 8);
++					u32 svc = u60_qrtr_lookup_wake_svc(node, cb->src_port);
++
++					if (svc == 0x09 || svc == 0x31 ||
++					    (svc == 0x05 && qmi_msg == 0x0001) ||
++					    (svc == 0x0b && qmi_msg == 0x0032) ||
++					    (svc == 0x01 && (qmi_msg == 0x0022 ||
++							     qmi_msg == 0x0001 ||
++							     qmi_msg == 0x0051))) {
++						do_qrtr_wake = true;
++						if (svc == 0x31 || svc == 0x01)
++							wake_ms = 500;
++					}
++				}
 +			}
 +
 +			if (sock_queue_rcv_skb(&ipc->sk, skb)) {
@@ -16498,11 +17072,11 @@
 +			}
 +
 +			if (do_qrtr_wake)
-+				pm_wakeup_ws_event(node->ws, 200, true);
++				pm_wakeup_ws_event(node->ws, wake_ms, true);
  		}
  
  		qrtr_port_put(ipc);
-@@ -710,6 +800,7 @@
+@@ -710,6 +844,7 @@
  	list_add(&node->item, &qrtr_all_nodes);
  	mutex_unlock(&qrtr_node_lock);
  	ep->node = node;
@@ -16510,8 +17084,30 @@
  
  	/* Initiate HELLO handshake from the core layer */
  	schedule_delayed_work(&node->say_hello, 0);
---- a/net/qrtr/mhi.c
-+++ b/net/qrtr/mhi.c
+@@ -793,6 +928,10 @@
+ /* Remove port assignment. */
+ static void qrtr_port_remove(struct qrtr_sock *ipc)
+ {
++	/* U60_QRTR_PORT_REMOVE_LOCAL_IPA */
++	if (ipc->us.sq_port &&
++	    READ_ONCE(u60_local_ipa_qmi_port) == ipc->us.sq_port)
++		WRITE_ONCE(u60_local_ipa_qmi_port, 0);
+ 	struct qrtr_ctrl_pkt *pkt;
+ 	struct sk_buff *skb;
+ 	int port = ipc->us.sq_port;
+@@ -986,6 +1125,9 @@
+ {
+ 	struct sk_buff *skbn;
+ 
++	/* U60_QRTR_BCAST_TRACK_LOCAL_IPA */
++	u60_qrtr_track_local_ctrl(type, skb);
++
+ 	mutex_lock(&qrtr_node_lock);
+ 	list_for_each_entry(node, &qrtr_all_nodes, item) {
+ 		/* Skip nodes with no assigned node ID yet. */
+diff -uNr a/net/qrtr/mhi.c b/net/qrtr/mhi.c
+--- a/net/qrtr/mhi.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/qrtr/mhi.c	2026-12-19 12:49:31.521456044 +0800
 @@ -4,6 +4,7 @@
   */
  
@@ -16539,8 +17135,9 @@
  		return 0;
  
  	rc = mhi_prepare_for_transfer(mhi_dev);
---- a/net/wireless/core.c
-+++ b/net/wireless/core.c
+diff -uNr a/net/wireless/core.c b/net/wireless/core.c
+--- a/net/wireless/core.c	2026-12-14 18:18:42.000000000 +0800
++++ b/net/wireless/core.c	2026-12-17 21:00:12.162935469 +0800
 @@ -792,9 +792,10 @@
  		 * for multi-radio global combination, since it hold
  		 * the capabilities of all radio combinations.
