@@ -754,10 +754,10 @@ if [ "$_early_usb_gsi" = "1" ]; then
     echo "MSFT100" > "$G/os_desc/qw_sign" 2>/dev/null || true
     echo "RNDIS_GSI" > "$G/configs/c.1/strings/0x409/configuration"
     echo 0x80      > "$G/configs/c.1/bmAttributes" 2>/dev/null || true
-    echo 500       > "$G/configs/c.1/MaxPower" 2>/dev/null || true
+    echo 900       > "$G/configs/c.1/MaxPower" 2>/dev/null || true
     echo "ECM_GSI" > "$G/configs/c.2/strings/0x409/configuration"
     echo 0x80      > "$G/configs/c.2/bmAttributes" 2>/dev/null || true
-    echo 500       > "$G/configs/c.2/MaxPower" 2>/dev/null || true
+    echo 900       > "$G/configs/c.2/MaxPower" 2>/dev/null || true
     ln -sfn "$G/functions/rndis.rndis" "$G/configs/c.1/f1"
     ln -sfn "$G/functions/ecm.ecm" "$G/configs/c.2/f1"
     ln -sfn "$G/configs/c.1" "$G/os_desc/c.1" 2>/dev/null || true
@@ -784,7 +784,7 @@ else
     echo ""        > "$G/functions/ncm.0/os_desc/interface.ncm/sub_compatible_id" 2>/dev/null || true
     echo "CDC_NCM" > "$G/configs/c.1/strings/0x409/configuration"
     echo 0x80      > "$G/configs/c.1/bmAttributes" 2>/dev/null || true
-    echo 500       > "$G/configs/c.1/MaxPower" 2>/dev/null || true
+    echo 900       > "$G/configs/c.1/MaxPower" 2>/dev/null || true
     ln -sfn "$G/functions/ncm.0" "$G/configs/c.1/f1"
     ln -sfn "$G/configs/c.1" "$G/os_desc/c.1" 2>/dev/null || true
 fi

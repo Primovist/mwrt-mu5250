@@ -180,8 +180,13 @@ function plmnAT(command) {
 
 function readPlmnSelection() {
 	if (!plmnAT('AT+COPS=3,2')) return null;
-	let row = match(plmnAT('AT+COPS?'), /\+COPS:[[:space:]]*([0124])(,[[:space:]]*2,[[:space:]]*"([0-9]{5,6})")?/);
-	return row ? { mode: int(row[1], 10), plmn: row[3] || '' } : null;
+	/* A bare mode is valid without service. Never turn a truncated or
+	 * non-numeric operator into a bare manual selection by matching a prefix. */
+	for (let line in split(plmnAT('AT+COPS?'), '\n')) {
+		let row = match(trim(line), /^\+COPS:[[:space:]]*([0124])(,[[:space:]]*2,[[:space:]]*"([0-9]{5,6})"(,[[:space:]]*[0-9]+)?)?$/);
+		if (row) return { mode: int(row[1], 10), plmn: row[3] || '' };
+	}
+	return null;
 }
 
 function setPlmnSelection(mode, plmn) {
@@ -506,6 +511,13 @@ function applyPlmnSelection(request, previous, nas, token) {
 	if (simToken(request.slot) != token)
 		return { ok: false, error: 'sim_changed' };
 
+	/* The user can explicitly leave an unregistered manual selection.
+	 * If that fails, never send an empty COPS operator or a cached SIM's PLMN. */
+	if (previous.mode == 1 && !previous.plmn) {
+		restoreMode(nas.mode_mask, null);
+		return { ok: false, error: 'selection_failed', restored: false };
+	}
+
 	/* A rejected or unverified selection must restore both settings for this SIM. */
 	setPlmnSelection(previous.mode, previous.plmn);
 	let rollback = simToken(request.slot) == token && restoreMode(nas.mode_mask, previous) &&
@@ -522,28 +534,31 @@ function applyRatMode(mode) {
 	let slot = sh('/usr/sbin/u60-sim current');
 	let token = nas.selection == 'manual' ? simToken(slot) : '';
 	let previous = nas.selection == 'manual' ? readPlmnSelection() : { mode: 0, plmn: '' };
-	if (nas.selection == 'manual' && (!token || !previous || previous.mode != 1 || !previous.plmn))
+	if (nas.selection == 'manual' && (!token || !previous || previous.mode != 1))
 		return { ok: false, error: 'readback_failed' };
 
 	if (token && simToken(slot) != token)
 		return { ok: false, error: 'sim_changed' };
-	let result = changeMode([ 'set-mode', mode ], token ? previous : null);
-	if (token && simToken(slot) != token)
-		return { ok: false, error: 'sim_changed' };
+	/* +COPS: 1 while out of service supplies no PLMN to reassert. Omit the
+	 * network selection TLV on both writes rather than guessing a carrier. */
+	let target = token && previous.plmn ? previous : null;
+	let result = changeMode([ 'set-mode', mode ], target);
 	let expected = nas.selection;
 	let selected = result.ok && expected == 'manual' && result.selection == 'manual' ?
 		readPlmnSelection() : null;
-	/* When the SIM is re-registering, COPS can confirm manual mode without a PLMN yet. */
-	let pending = selected && selected.mode == 1 && !selected.plmn;
+	if (token && simToken(slot) != token)
+		return { ok: false, error: 'sim_changed' };
+
+	/* The operator may disappear or become visible as registration changes. */
+	let pending = selected?.mode == 1 && !selected.plmn;
 	let preserved = result.selection == expected &&
-		(expected == 'auto' || pending || matchesSelection(selected, previous.mode, previous.plmn));
+		(expected == 'auto' || (selected?.mode == 1 && (pending || !target || selected.plmn == target.plmn)));
 	if (!result.ok || !preserved) {
-		if (token && simToken(slot) != token)
-			return { ok: false, error: 'sim_changed' };
-		let rollback = changeMode([ 'set-mode-mask', '' + nas.mode_mask ], previous);
-		return { ok: false, error: result.error || 'selection_changed',
-		         restored: !!(rollback.ok && rollback.selection == expected &&
-		                      (expected == 'auto' || matchesSelection(readPlmnSelection(), previous.mode, previous.plmn))) };
+		let rollback = changeMode([ 'set-mode-mask', '' + nas.mode_mask ], expected == 'auto' ? previous : target);
+		/* Without an old PLMN we can restore the mask but cannot certify the operator. */
+		let restored = rollback.ok && rollback.selection == expected &&
+			(expected == 'auto' || (target && matchesSelection(readPlmnSelection(), target.mode, target.plmn)));
+		return { ok: false, error: result.error || 'selection_changed', restored: !!restored };
 	}
 	return pending ? { ...result, plmn_pending: true } : result;
 }
@@ -580,7 +595,8 @@ function selectPlmn(request) {
 	let previous = token ? readPlmnSelection() : null;
 	let nas = previous ? readNasMode() : {};
 	let result = { ok: false, error: 'readback_failed' };
-	if (nas.ok && previous && (previous.mode == 0 || previous.mode == 2 || previous.plmn)) {
+	let unregistered = previous?.mode == 1 && !previous.plmn && nas.selection == 'manual';
+	if (nas.ok && previous && (previous.mode == 0 || previous.mode == 2 || previous.plmn || unregistered)) {
 		system('/etc/init.d/u60-5g stop >/dev/null 2>&1');
 		try { result = applyPlmnSelection(request, previous, nas, token); }
 		catch (e) { result = { ok: false, error: 'selection_failed' }; }
@@ -3837,6 +3853,7 @@ if (cmd == 'signaling') {
 		}
 	}
 	let dj = safe_json(fs.readfile('/data/openwrt-custom/state/dashboard.json'), {});
+	let client_stats = fs.readfile('/proc/net/u60_client_stats') || fs.readfile('/sys/kernel/debug/ipa_client_stats') || '';
 	print(sprintf('%J\n', {
 		ok: true,
 		sample_ms,
@@ -3844,6 +3861,7 @@ if (cmd == 'signaling') {
 		meminfo,
 		conntrack: [ ct_cnt !== '' ? int(ct_cnt, 10) : null, ct_max !== '' ? int(ct_max, 10) : null ],
 		arp,
+		client_stats,
 		netdevs,
 		layout: '' + (dj.layout || '')
 	}));

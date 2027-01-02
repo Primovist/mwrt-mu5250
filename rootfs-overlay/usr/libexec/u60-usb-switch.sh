@@ -453,7 +453,7 @@ echo 0x0519 > bcdDevice 2>/dev/null || :
 echo "ZTE Mobile Broadband" > strings/0x409/product 2>/dev/null || :
 echo "ZTE,Incorporated" > strings/0x409/manufacturer 2>/dev/null || :
 echo 0x80 > configs/c.1/bmAttributes 2>/dev/null || :
-echo 500 > configs/c.1/MaxPower 2>/dev/null || :
+echo 900 > configs/c.1/MaxPower 2>/dev/null || :
 
 if [ "${from_adb:-y}" = "n" ] && [ -x /etc/launch_adbd ]; then
 	pkill adbd 2>/dev/null || :
@@ -489,10 +489,10 @@ for element in $(printf '%s' "$fuctions" | tr ',' ' '); do
 			echo 1 > functions/rndis.rndis/borrow_ecm_net 2>/dev/null || :
 			echo "RNDIS_GSI" > configs/c.1/strings/0x409/configuration 2>/dev/null || :
 			echo 0x80 > configs/c.1/bmAttributes 2>/dev/null || :
-			echo 500 > configs/c.1/MaxPower 2>/dev/null || :
+			echo 900 > configs/c.1/MaxPower 2>/dev/null || :
 			echo "ECM_GSI" > configs/c.2/strings/0x409/configuration 2>/dev/null || :
 			echo 0x80 > configs/c.2/bmAttributes 2>/dev/null || :
-			echo 500 > configs/c.2/MaxPower 2>/dev/null || :
+			echo 900 > configs/c.2/MaxPower 2>/dev/null || :
 			echo 1 > os_desc/use 2>/dev/null || :
 			echo 0xcd > os_desc/b_vendor_code 2>/dev/null || :
 			echo MSFT100 > os_desc/qw_sign 2>/dev/null || :

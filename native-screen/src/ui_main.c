@@ -1140,6 +1140,30 @@ static void fmt_speed_parts(long bps, int mb_s, char *val_out, size_t vcap, char
     }
 }
 
+static void fmt_speed_inline(long bps, int mb_s, char *out, size_t cap)
+{
+    char v[24], u[12];
+    fmt_speed_parts(bps, mb_s, v, sizeof(v), u, sizeof(u));
+    snprintf(out, cap, "%s %s", v, u);
+}
+
+static const u60_client_t *pick_preview_client(const u60_state_t *s)
+{
+    if (s->client_n <= 0) return NULL;
+    int best = 0;
+    long best_bps = s->clients[0].down_bps + s->clients[0].up_bps;
+    if (best_bps < 8000L) {
+        for (int i = 1; i < s->client_n; i++) {
+            long tot = s->clients[i].down_bps + s->clients[i].up_bps;
+            if (tot >= 64000L && tot > best_bps) {
+                best = i;
+                best_bps = tot;
+            }
+        }
+    }
+    return &s->clients[best];
+}
+
 static void fmt_bytes_parts(uint64_t b, char *val_out, size_t vcap, char *unit_out, size_t ucap)
 {
     double gb = (double)b / (1024.0 * 1024.0 * 1024.0);
@@ -2372,34 +2396,32 @@ static int build_cover_notifs(const u60_state_t *s, ui_nav_t *nv,
         it->sms_idx   = -1;
         it->sort_ts = track_notif_seen(kbuf, now_hm, it->rtag, sizeof(it->rtag));
         if (s->client_n > 0) {
-            const u60_client_t *cl = &s->clients[0];
-            int dl_mbps = (cl->tx_mbps > 0) ? cl->tx_mbps : cl->rate_mbps;
+            const u60_client_t *cl = pick_preview_client(s);
+            char ds[40], us[40];
+            fmt_speed_inline(cl->down_bps, s->unit_mb_s, ds, sizeof(ds));
+            fmt_speed_inline(cl->up_bps, s->unit_mb_s, us, sizeof(us));
             snprintf(it->title, sizeof(it->title), "%s",
                      cl->hostname[0] ? cl->hostname : (cl->wired ? "有线终端" : "无线终端"));
             if (cl->wired) {
                 const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
-                snprintf(it->line1, sizeof(it->line1), "%s · 在线终端 %d 台", ub, s->client_n);
-                if (dl_mbps >= 1000) {
-                    if (dl_mbps % 1000 == 0)
-                        snprintf(it->line2, sizeof(it->line2), "IP %s · ↓ %dGbps", cl->ip, dl_mbps / 1000);
-                    else
-                        snprintf(it->line2, sizeof(it->line2), "IP %s · ↓ %.1fGbps", cl->ip, dl_mbps / 1000.0);
-                } else if (dl_mbps > 0) {
-                    snprintf(it->line2, sizeof(it->line2), "IP %s · ↓ %dMbps", cl->ip, dl_mbps);
-                } else {
-                    snprintf(it->line2, sizeof(it->line2), "IP %s · USB 以太网已连接", cl->ip);
-                }
+                if (s->client_n > 1)
+                    snprintf(it->line1, sizeof(it->line1), "%s · %s · 在线 %d 台",
+                             ub, cl->ip[0] ? cl->ip : "--", s->client_n);
+                else
+                    snprintf(it->line1, sizeof(it->line1), "%s · IP %s",
+                             ub, cl->ip[0] ? cl->ip : "--");
             } else {
                 const char *cb = cl->band[0] ? cl->band : "5G";
-                if (!strncmp(cb, "MLO", 3)) {
-                    char bshort[28];
-                    compact_client_band(cb, bshort, sizeof(bshort));
-                    snprintf(it->line1, sizeof(it->line1), "%s · 在线终端 %d 台", bshort, s->client_n);
-                } else {
-                    snprintf(it->line1, sizeof(it->line1), "%s 无线接入 · 在线终端 %d 台", cb, s->client_n);
-                }
-                snprintf(it->line2, sizeof(it->line2), "IP %s · 信号 %d dBm", cl->ip, cl->signal_dbm);
+                char bshort[28];
+                compact_client_band(cb, bshort, sizeof(bshort));
+                if (s->client_n > 1)
+                    snprintf(it->line1, sizeof(it->line1), "%s · %d dBm · 在线 %d 台",
+                             bshort, cl->signal_dbm, s->client_n);
+                else
+                    snprintf(it->line1, sizeof(it->line1), "%s · %d dBm · %s",
+                             bshort, cl->signal_dbm, cl->ip[0] ? cl->ip : "--");
             }
+            snprintf(it->line2, sizeof(it->line2), "↓ %s · ↑ %s", ds, us);
             it->target_sub = SUB_CLIENTS;
         } else {
             snprintf(it->title, sizeof(it->title), "%s", s->primary_ssid[0] ? s->primary_ssid : "Mwrt_WiFi7");
@@ -2515,7 +2537,7 @@ static void draw_cover_screen(gfx_ctx_t *g, ui_nav_t *nv, const u60_state_t *s, 
 
     /* Top Status Bar: Signal + Data Arrows + Operator + optional [R] + RAT on left, optional Repeater + % + Battery on right */
     const char *rat_s = norm_rat_label(s);
-    if (160 + base_oy > 0) {
+    if (180 + base_oy > 0) {
         int cy = 14;
         gfx_status_battery(g, 283, cy, s->bat_pct, pkind != 0, pkind == 1, th->is_light);
         snprintf(buf, sizeof(buf), "%d%%", s->bat_pct);
@@ -2558,13 +2580,57 @@ static void draw_cover_screen(gfx_ctx_t *g, ui_nav_t *nv, const u60_state_t *s, 
             gfx_text_vcenter(g, rat_f, 13, lx, cy, rat_s, th->txt_sub, 240, ALIGN_LEFT);
         }
 
-        /* Centered Date + Giant Oswald Clock */
-        gfx_text_vcenter(g, FONT_UI, 13, 160, 52, date_s, th->txt_sub, 235, ALIGN_CENTER);
-        gfx_text_base(g, FONT_NUM, 82, 160, 146, hm, th->txt_main, 255, ALIGN_CENTER);
+        /* Centered Date + Giant Oswald Clock + Frosted Live WAN Speed Capsule */
+        gfx_text_vcenter(g, FONT_UI, 13, 160, 46, date_s, th->txt_sub, 235, ALIGN_CENTER);
+        gfx_text_base(g, FONT_NUM, 82, 160, 136, hm, th->txt_main, 255, ALIGN_CENTER);
+
+        if (s->airplane_mode && s->rep_state != 1) {
+            gfx_glass_card(g, 82, 148, 156, 26, 13, 0);
+            gfx_text_vcenter(g, FONT_UI, 11, 160, 161, "飞行模式 · 蜂窝已关",
+                             RGB(245, 158, 11), 245, ALIGN_CENTER);
+        } else if (!s->data_enabled && s->rep_state != 1) {
+            gfx_glass_card(g, 92, 148, 136, 26, 13, 0);
+            gfx_text_vcenter(g, FONT_UI, 11, 160, 161, "移动数据已关闭",
+                             th->txt_muted, 240, ALIGN_CENTER);
+        } else {
+            char dv[24], du[12], uv[24], uu[12];
+            fmt_speed_parts(s->rx_bps, s->unit_mb_s, dv, sizeof(dv), du, sizeof(du));
+            fmt_speed_parts(s->tx_bps, s->unit_mb_s, uv, sizeof(uv), uu, sizeof(uu));
+            int lw = 10 + gfx_text_width(FONT_NUM, 14, dv) + 3 + gfx_text_width(FONT_UI, 11, du);
+            int rw = 10 + gfx_text_width(FONT_NUM, 14, uv) + 3 + gfx_text_width(FONT_UI, 11, uu);
+            int pw = 14 + lw + 18 + rw + 14;
+            if (pw < 184) pw = 184;
+            if (pw > 296) pw = 296;
+            gfx_glass_card(g, 160 - pw / 2, 148, pw, 26, 13, 0);
+
+            int sx = 160 - (lw + 18 + rw) / 2;
+            float dax = (float)(sx + 3);
+            gfx_col_t d_ac = (s->rx_bps >= 512) ? RGB(96, 165, 250) : th->txt_muted;
+            gfx_line_aa(g, dax, 156.5f, dax, 165.0f, 1.4f, d_ac, 245);
+            gfx_line_aa(g, dax - 2.8f, 162.2f, dax, 165.3f, 1.4f, d_ac, 245);
+            gfx_line_aa(g, dax + 2.8f, 162.2f, dax, 165.3f, 1.4f, d_ac, 245);
+            int tx = sx + 10;
+            tx += gfx_text_vcenter(g, FONT_NUM, 14, tx, 161, dv, th->txt_main, 255, ALIGN_LEFT) + 3;
+            gfx_text_vcenter(g, FONT_UI, 11, tx, 162, du, th->txt_sub, 240, ALIGN_LEFT);
+
+            gfx_fill_rect(g, sx + lw + 9, 155, 1, 12,
+                          th->is_light ? RGB(15, 23, 42) : RGB(255, 255, 255),
+                          th->is_light ? 36 : 42);
+
+            int ux = sx + lw + 18;
+            float uax = (float)(ux + 3);
+            gfx_col_t u_ac = (s->tx_bps >= 512) ? RGB(235, 154, 90) : th->txt_muted;
+            gfx_line_aa(g, uax, 165.0f, uax, 156.5f, 1.4f, u_ac, 245);
+            gfx_line_aa(g, uax - 2.8f, 159.3f, uax, 156.2f, 1.4f, u_ac, 245);
+            gfx_line_aa(g, uax + 2.8f, 159.3f, uax, 156.2f, 1.4f, u_ac, 245);
+            ux += 10;
+            ux += gfx_text_vcenter(g, FONT_NUM, 14, ux, 161, uv, th->txt_main, 255, ALIGN_LEFT) + 3;
+            gfx_text_vcenter(g, FONT_UI, 11, ux, 162, uu, th->txt_sub, 240, ALIGN_LEFT);
+        }
     }
 
     /* Three Glowing Progress Rings (skip heavy trig math once scrolled above top edge during slide-up!) */
-    if (278 + base_oy > 0) {
+    if (282 + base_oy > 0) {
         int cpu_pct = s->cpu_pct;
         if (cpu_pct < 0) cpu_pct = 0;
         if (cpu_pct > 100) cpu_pct = 100;
@@ -2576,19 +2642,19 @@ static void draw_cover_screen(gfx_ctx_t *g, ui_nav_t *nv, const u60_state_t *s, 
         if (traf_pct > 100) traf_pct = 100;
         int traf_warn = is_traffic_warn(s);
 
-        float rcy = 220.0f;
+        float rcy = 223.0f;
         /* Ring 1: CPU Usage Fill */
         gfx_col_t cpu_rcol = (cpu_pct >= 85) ? th->bad : ((cpu_pct >= 60) ? th->warn : RGB(155, 123, 255));
         gfx_glow_ring(g, 64.0f, rcy, 30.0f, 4.5f, cpu_pct, cpu_rcol);
         snprintf(buf, sizeof(buf), "%d%%", cpu_pct);
         gfx_text_vcenter(g, FONT_NUM, (cpu_pct >= 100) ? 15 : 17, 64, (int)rcy, buf, th->txt_main, 255, ALIGN_CENTER);
-        gfx_text_vcenter(g, FONT_UI, 12, 64, 266, "CPU", th->txt_muted, 255, ALIGN_CENTER);
+        gfx_text_vcenter(g, FONT_UI, 12, 64, 268, "CPU", th->txt_muted, 255, ALIGN_CENTER);
 
         /* Ring 2: Cellular RAT, Carrier-Bandwidth Progress Ring & Uppercase Band Combination */
         if (s->airplane_mode) {
             gfx_glow_ring(g, 160.0f, rcy, 30.0f, 4.5f, 100, RGB(245, 158, 11));
             gfx_text_vcenter(g, FONT_UI, 15, 160, (int)rcy, "飞行", RGB(245, 158, 11), 250, ALIGN_CENTER);
-            gfx_text_vcenter(g, FONT_UI, 12, 160, 266, "射频已关", th->txt_muted, 255, ALIGN_CENTER);
+            gfx_text_vcenter(g, FONT_UI, 12, 160, 268, "射频已关", th->txt_muted, 255, ALIGN_CENTER);
         } else {
             if (bw_pct > 0 && strcmp(rat_s, "无网") != 0)
                 gfx_glow_ring(g, 160.0f, rcy, 30.0f, 4.5f, bw_pct, RGB(45, 212, 191));
@@ -2614,7 +2680,7 @@ static void draw_cover_screen(gfx_ctx_t *g, ui_nav_t *nv, const u60_state_t *s, 
                     fmt_cover_band_label(s, 0, ring_band, sizeof(ring_band));
             }
             utf8_fit_px(buf, sizeof(buf), ring_band, FONT_UI, b_sz, 148);
-            gfx_text_vcenter(g, FONT_UI, b_sz, 160, 266, buf, th->txt_muted, 255, ALIGN_CENTER);
+            gfx_text_vcenter(g, FONT_UI, b_sz, 160, 268, buf, th->txt_muted, 255, ALIGN_CENTER);
         }
 
         /* Ring 3: Monthly Traffic (Turns RED at warn_pct!) */
@@ -2625,7 +2691,7 @@ static void draw_cover_screen(gfx_ctx_t *g, ui_nav_t *nv, const u60_state_t *s, 
                          traf_warn ? th->bad : th->txt_main, 255, ALIGN_CENTER);
         gfx_text_vcenter(g, FONT_UI, 11, 256, (int)rcy + 10, tu,
                          traf_warn ? th->bad : th->txt_sub, 255, ALIGN_CENTER);
-        gfx_text_vcenter(g, FONT_UI, 12, 256, 266, "流量",
+        gfx_text_vcenter(g, FONT_UI, 12, 256, 268, "流量",
                          traf_warn ? th->bad : th->txt_muted, 255, ALIGN_CENTER);
     }
 
@@ -3389,18 +3455,30 @@ static void draw_page_wifi(gfx_ctx_t *g, const u60_state_t *s, const ui_nav_t *n
     gfx_icon_phone(g, 38, 332, RGB(147, 197, 253));
 
     if (s->client_n > 0) {
-        const u60_client_t *cl = &s->clients[0];
-        char sv[20], su[10], hfit[48], sfit[96];
-        fmt_speed_parts(s->rx_bps, s->unit_mb_s, sv, sizeof(sv), su, sizeof(su));
+        const u60_client_t *cl = pick_preview_client(s);
+        char sv[20], su[10], uv[20], uu[10], hfit[48], sfit[96];
+        fmt_speed_parts(cl->down_bps, s->unit_mb_s, sv, sizeof(sv), su, sizeof(su));
+        gfx_col_t dcol = (cl->down_bps >= 1000) ? RGB(96, 165, 250) : th->txt_muted;
         int tw = gfx_val_unit(g, 296, 328, sv, 15, th->txt_main, 3, su, 11, th->txt_muted, ALIGN_RIGHT);
         int aw = gfx_text_width(FONT_UI, 11, "↓");
-        gfx_text_base(g, FONT_UI, 11, 296 - tw - 3, 328, "↓", th->txt_muted, 230, ALIGN_RIGHT);
+        gfx_text_base(g, FONT_UI, 11, 296 - tw - 3, 328, "↓", dcol, 245, ALIGN_RIGHT);
         int hmax = 296 - (tw + 3 + aw) - 8 - 64;
         if (hmax < 84) hmax = 84;
 
         utf8_fit_px(hfit, sizeof(hfit), cl->hostname[0] ? cl->hostname : (cl->wired ? "USB 有线终端" : "无线终端"),
                     FONT_UI, 14, hmax);
         gfx_text_vcenter(g, FONT_UI, 14, 64, 323, hfit, th->txt_main, 255, ALIGN_LEFT);
+
+        fmt_speed_parts(cl->up_bps, s->unit_mb_s, uv, sizeof(uv), uu, sizeof(uu));
+        gfx_col_t ucol = (cl->up_bps >= 1000) ? RGB(235, 154, 90) : th->txt_muted;
+        int utw = gfx_val_unit(g, 296, 347, uv, 12,
+                               (cl->up_bps >= 1000) ? th->txt_main : th->txt_sub,
+                               2, uu, 10, th->txt_muted, ALIGN_RIGHT);
+        int uaw = gfx_text_width(FONT_UI, 10, "↑");
+        gfx_text_base(g, FONT_UI, 10, 296 - utw - 2, 347, "↑", ucol, 240, ALIGN_RIGHT);
+        int smax = 296 - (utw + 2 + uaw) - 8 - 64;
+        if (smax < 88) smax = 88;
+
         if (cl->wired) {
             const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
             snprintf(buf, sizeof(buf), "%s · %s", ub, cl->ip[0] ? cl->ip : "--");
@@ -3410,7 +3488,7 @@ static void draw_page_wifi(gfx_ctx_t *g, const u60_state_t *s, const ui_nav_t *n
             snprintf(buf, sizeof(buf), "%s · %d dBm · %s",
                      bshort, cl->signal_dbm, cl->ip[0] ? cl->ip : "--");
         }
-        utf8_fit_px(sfit, sizeof(sfit), buf, FONT_UI, 11, 232);
+        utf8_fit_px(sfit, sizeof(sfit), buf, FONT_UI, 11, smax);
         gfx_text_vcenter(g, FONT_UI, 11, 64, 343, sfit, th->txt_muted, 235, ALIGN_LEFT);
     } else {
         gfx_text_vcenter(g, FONT_UI, 13, 64, 324, "暂无接入终端", th->txt_sub, 240, ALIGN_LEFT);
@@ -6030,26 +6108,26 @@ static int draw_sub_clients(gfx_ctx_t *g, const u60_state_t *s, const gfx_theme_
     }
     for (int i = 0; i < s->client_n; i++) {
         const u60_client_t *cl = &s->clients[i];
-        gfx_glass_card(g, 10, y, 300, 64, 14, cl->wired);
+        gfx_glass_card(g, 10, y, 300, 82, 14, cl->wired);
 
         if (cl->wired) {
-            gfx_icon_badge(g, 18, y + 18, 28, RGB(37, 99, 235), ICON_CHIP);
+            gfx_icon_badge(g, 18, y + 14, 28, RGB(37, 99, 235), ICON_CHIP);
         } else {
-            gfx_round_rect(g, 18, y + 18, 28, 28, 8, RGB(59, 130, 246), 45, RGB(96, 165, 250), 65);
-            gfx_icon_phone(g, 32, y + 32, RGB(147, 197, 253));
+            gfx_round_rect(g, 18, y + 14, 28, 28, 8, RGB(59, 130, 246), 45, RGB(96, 165, 250), 65);
+            gfx_icon_phone(g, 32, y + 28, RGB(147, 197, 253));
         }
 
-        /* Right Top: Signal Strength (Wireless dBm / Wired 直连) */
+        /* Row 1: Hostname (left) + Signal / Wired tag (right) */
         char sbuf[32], rbuf[32], lfit[72];
         int sig_w;
         if (cl->wired) {
             snprintf(sbuf, sizeof(sbuf), "有线连接");
-            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, sbuf, RGB(96, 165, 250), 250, ALIGN_RIGHT);
+            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 18, sbuf, RGB(96, 165, 250), 250, ALIGN_RIGHT);
         } else {
             gfx_col_t scol = (cl->signal_dbm >= -68) ? th->ok :
                              ((cl->signal_dbm >= -78) ? th->warn : th->bad);
             snprintf(sbuf, sizeof(sbuf), "信号 %d dBm", cl->signal_dbm);
-            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 21, sbuf, scol, 250, ALIGN_RIGHT);
+            sig_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 18, sbuf, scol, 250, ALIGN_RIGHT);
         }
 
         const char *ub = (cl->band[0] && strcmp(cl->band, "有线") != 0) ? cl->band : "USB-CDC-NCM";
@@ -6057,26 +6135,26 @@ static int draw_sub_clients(gfx_ctx_t *g, const u60_state_t *s, const gfx_theme_
         int hn_max = 296 - sig_w - 8 - 54;
         if (hn_max < 96) hn_max = 96;
         utf8_fit_px(hfit, sizeof(hfit), hn, FONT_UI, 13, hn_max);
-        gfx_text_vcenter(g, FONT_UI, 13, 54, y + 21, hfit, th->txt_main, 255, ALIGN_LEFT);
+        gfx_text_vcenter(g, FONT_UI, 13, 54, y + 18, hfit, th->txt_main, 255, ALIGN_LEFT);
 
-        /* Right Bottom: Client Downlink Negotiated Rate (AP TX -> Client RX) */
+        /* Row 2: IP · Band (left) + PHY Negotiated Link Rate (right) */
         int dl_mbps = (cl->tx_mbps > 0) ? cl->tx_mbps : cl->rate_mbps;
         if (cl->wired) {
             if (dl_mbps >= 1000) {
                 if (dl_mbps % 1000 == 0)
-                    snprintf(rbuf, sizeof(rbuf), "↓ %d Gbps", dl_mbps / 1000);
+                    snprintf(rbuf, sizeof(rbuf), "USB %d Gbps", dl_mbps / 1000);
                 else
-                    snprintf(rbuf, sizeof(rbuf), "↓ %.1f Gbps", dl_mbps / 1000.0);
+                    snprintf(rbuf, sizeof(rbuf), "USB %.1f Gbps", dl_mbps / 1000.0);
             } else if (dl_mbps > 0)
-                snprintf(rbuf, sizeof(rbuf), "↓ %d Mbps", dl_mbps);
+                snprintf(rbuf, sizeof(rbuf), "USB %d Mbps", dl_mbps);
             else
                 snprintf(rbuf, sizeof(rbuf), "USB 以太网");
         } else if (dl_mbps > 0) {
-            snprintf(rbuf, sizeof(rbuf), "↓ %d Mbps", dl_mbps);
+            snprintf(rbuf, sizeof(rbuf), "协商 %d Mbps", dl_mbps);
         } else {
             snprintf(rbuf, sizeof(rbuf), "速率同步中");
         }
-        int rate_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 43, rbuf, th->txt_sub, 240, ALIGN_RIGHT);
+        int rate_w = gfx_text_vcenter(g, FONT_UI, 11, 296, y + 38, rbuf, th->txt_muted, 235, ALIGN_RIGHT);
 
         char bshort[28];
         if (cl->wired)
@@ -6087,8 +6165,37 @@ static int draw_sub_clients(gfx_ctx_t *g, const u60_state_t *s, const gfx_theme_
         int lmax = 296 - rate_w - 8 - 54;
         if (lmax < 96) lmax = 96;
         utf8_fit_px(lfit, sizeof(lfit), buf, FONT_UI, 11, lmax);
-        gfx_text_vcenter(g, FONT_UI, 11, 54, y + 43, lfit, th->txt_muted, 235, ALIGN_LEFT);
-        y += 72;
+        gfx_text_vcenter(g, FONT_UI, 11, 54, y + 38, lfit, th->txt_sub, 240, ALIGN_LEFT);
+
+        /* Subtle Divider + Row 3: Live Per-Client Real-Time Downlink & Uplink Speeds */
+        gfx_fill_rect(g, 54, y + 51, 242, 1,
+                      th->is_light ? RGB(15, 23, 42) : RGB(255, 255, 255),
+                      th->is_light ? 20 : 24);
+
+        char dv[24], du[12], uv[24], uu[12];
+        fmt_speed_parts(cl->down_bps, s->unit_mb_s, dv, sizeof(dv), du, sizeof(du));
+        fmt_speed_parts(cl->up_bps, s->unit_mb_s, uv, sizeof(uv), uu, sizeof(uu));
+
+        int rcy = y + 66;
+        gfx_col_t d_ac  = (cl->down_bps >= 1000) ? RGB(96, 165, 250) : th->txt_muted;
+        gfx_col_t d_txt = (cl->down_bps >= 1000) ? th->txt_main : th->txt_sub;
+        float dax = 57.0f;
+        gfx_line_aa(g, dax, (float)(rcy - 4), dax, (float)(rcy + 4), 1.35f, d_ac, 245);
+        gfx_line_aa(g, dax - 2.6f, (float)(rcy + 1.4f), dax, (float)(rcy + 4.3f), 1.35f, d_ac, 245);
+        gfx_line_aa(g, dax + 2.6f, (float)(rcy + 1.4f), dax, (float)(rcy + 4.3f), 1.35f, d_ac, 245);
+        int dx = 65 + gfx_text_vcenter(g, FONT_NUM, 13, 65, rcy, dv, d_txt, 255, ALIGN_LEFT) + 3;
+        gfx_text_vcenter(g, FONT_UI, 11, dx, rcy + 1, du, th->txt_muted, 240, ALIGN_LEFT);
+
+        gfx_col_t u_ac  = (cl->up_bps >= 1000) ? RGB(235, 154, 90) : th->txt_muted;
+        gfx_col_t u_txt = (cl->up_bps >= 1000) ? th->txt_main : th->txt_sub;
+        float uax = 181.0f;
+        gfx_line_aa(g, uax, (float)(rcy + 4), uax, (float)(rcy - 4), 1.35f, u_ac, 245);
+        gfx_line_aa(g, uax - 2.6f, (float)(rcy - 1.4f), uax, (float)(rcy - 4.3f), 1.35f, u_ac, 245);
+        gfx_line_aa(g, uax + 2.6f, (float)(rcy - 1.4f), uax, (float)(rcy - 4.3f), 1.35f, u_ac, 245);
+        int ux = 189 + gfx_text_vcenter(g, FONT_NUM, 13, 189, rcy, uv, u_txt, 255, ALIGN_LEFT) + 3;
+        gfx_text_vcenter(g, FONT_UI, 11, ux, rcy + 1, uu, th->txt_muted, 240, ALIGN_LEFT);
+
+        y += 90;
     }
     return y + 12;
 }

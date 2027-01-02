@@ -152,6 +152,250 @@ static long read_sysfs_long(const char *path, long def)
     return (e != b) ? v : def;
 }
 
+static uint64_t read_sysfs_u64(const char *path, uint64_t def)
+{
+    char b[64];
+    if (!read_file_buf(path, b, sizeof(b))) return def;
+    char *e = NULL;
+    unsigned long long v = strtoull(b, &e, 10);
+    return (e != b) ? (uint64_t)v : def;
+}
+
+#define CLIENT_STATS_PROC    "/proc/net/u60_client_stats"
+#define CLIENT_STATS_DEBUGFS "/sys/kernel/debug/ipa_client_stats"
+#define MAX_CLI_RATE_CACHE   64
+
+typedef struct {
+    char     mac[18];
+    uint64_t dl_bytes;
+    uint64_t ul_bytes;
+    long     down_bps;
+    long     up_bps;
+} cli_rate_ent_t;
+
+static uint64_t       g_cli_rate_ms = 0;
+static cli_rate_ent_t g_cli_rates[MAX_CLI_RATE_CACHE];
+static int            g_cli_rate_n = 0;
+
+static void norm_mac_lc(const char *src, char *dst, size_t cap)
+{
+    size_t i = 0;
+    for (; src && src[i] && i + 1 < cap; i++)
+        dst[i] = (char)tolower((unsigned char)src[i]);
+    if (cap) dst[i] = '\0';
+}
+
+/* Sample 1s live WAN throughput directly from sysfs + IPAv6.0 WDI3 debugfs while screen is awake */
+static int sample_live_wan_bps(u60_state_t *s, uint32_t now_ms)
+{
+    static uint32_t g_prev_wan_ms = 0;
+    static uint64_t g_prev_wan_rx = 0;
+    static uint64_t g_prev_wan_tx = 0;
+    static long     g_cached_rx_bps = 0;
+    static long     g_cached_tx_bps = 0;
+    static int      g_prev_wan_src = 0;
+
+    int rep_wan = (s->rep_enabled && s->rep_state == 1 &&
+                   (s->airplane_mode || !s->data_enabled || !s->wan_up));
+    if (!rep_wan && (s->airplane_mode || !s->data_enabled)) {
+        int chg = (s->rx_bps != 0 || s->tx_bps != 0);
+        s->rx_bps = 0;
+        s->tx_bps = 0;
+        g_prev_wan_ms = 0;
+        g_prev_wan_src = 0;
+        g_cached_rx_bps = 0;
+        g_cached_tx_bps = 0;
+        return chg;
+    }
+
+    int src = 0;
+    uint64_t tot_rx = 0, tot_tx = 0;
+    if (rep_wan) {
+        if (access("/sys/class/net/wlan0/statistics/rx_bytes", R_OK) != 0)
+            return 0;
+        src = 2;
+        tot_rx = read_sysfs_u64("/sys/class/net/wlan0/statistics/rx_bytes", 0);
+        tot_tx = read_sysfs_u64("/sys/class/net/wlan0/statistics/tx_bytes", 0);
+    } else {
+        if (access("/sys/class/net/rmnet_ipa0", F_OK) != 0)
+            return 0;
+        static char wbuf[8192];
+        int has_wdi = (read_file_buf("/sys/kernel/debug/ipa_wdi3_stats", wbuf, sizeof(wbuf)) > 0);
+        if (!has_wdi && access("/sys/kernel/debug/ipa_wdi3_stats", F_OK) == 0)
+            return 0;
+
+        char envb[256];
+        const char *wan_if = "rmnet_data0";
+        if (read_file_buf("/tmp/u60-5g-wan.env", envb, sizeof(envb)) > 0 &&
+            strstr(envb, "iface=rmnet_eth0") != NULL)
+            wan_if = "rmnet_eth0";
+
+        char rxp[256], txp[256];
+        snprintf(rxp, sizeof(rxp), "/sys/class/net/%s/statistics/rx_bytes", wan_if);
+        snprintf(txp, sizeof(txp), "/sys/class/net/%s/statistics/tx_bytes", wan_if);
+        if (access(rxp, R_OK) != 0)
+            return 0;
+
+        uint64_t sw_rx = read_sysfs_u64(rxp, 0);
+        uint64_t sw_tx = read_sysfs_u64(txp, 0);
+        uint64_t wdi_rx = 0, wdi_tx = 0;
+        if (has_wdi) {
+            const char *lp = wbuf;
+            while (*lp) {
+                const char *le = strchr(lp, '\n');
+                size_t llen = le ? (size_t)(le - lp) : strlen(lp);
+                if (llen > 22 && !strncmp(lp, "hw_fnr_dl_v", 11) &&
+                    (lp[11] == '4' || lp[11] == '6') && !strncmp(lp + 12, "_offload:", 9)) {
+                    const char *bp = strstr(lp, "bytes=");
+                    if (bp && (!le || bp < le))
+                        wdi_rx += (uint64_t)strtoull(bp + 6, NULL, 10);
+                } else if (llen > 22 && !strncmp(lp, "hw_fnr_ul_v", 11) &&
+                           (lp[11] == '4' || lp[11] == '6') && !strncmp(lp + 12, "_offload:", 9)) {
+                    const char *tp = strstr(lp, "total_bytes=");
+                    const char *bp = (tp && (!le || tp < le)) ? (tp + 12) : NULL;
+                    if (!bp) {
+                        const char *fb = strstr(lp, "bytes=");
+                        if (fb && (!le || fb < le)) bp = fb + 6;
+                    }
+                    if (bp)
+                        wdi_tx += (uint64_t)strtoull(bp, NULL, 10);
+                }
+                if (!le) break;
+                lp = le + 1;
+            }
+        }
+        src = 1;
+        tot_rx = sw_rx + wdi_rx;
+        tot_tx = sw_tx + wdi_tx;
+    }
+
+    long old_rx = s->rx_bps, old_tx = s->tx_bps;
+    if (g_prev_wan_src != src) {
+        g_prev_wan_src = src;
+        g_prev_wan_ms = 0;
+    }
+    if (g_prev_wan_ms != 0) {
+        uint32_t dt = now_ms - g_prev_wan_ms;
+        if (dt < 350u) {
+            s->rx_bps = g_cached_rx_bps;
+            s->tx_bps = g_cached_tx_bps;
+            return (s->rx_bps != old_rx || s->tx_bps != old_tx);
+        }
+        if (dt <= 12000u && tot_rx >= g_prev_wan_rx && tot_tx >= g_prev_wan_tx) {
+            g_cached_rx_bps = (long)(((tot_rx - g_prev_wan_rx) * 8000ULL + dt / 2u) / dt);
+            g_cached_tx_bps = (long)(((tot_tx - g_prev_wan_tx) * 8000ULL + dt / 2u) / dt);
+            g_prev_wan_rx = tot_rx;
+            g_prev_wan_tx = tot_tx;
+            g_prev_wan_ms = now_ms ? now_ms : 1u;
+            s->rx_bps = g_cached_rx_bps;
+            s->tx_bps = g_cached_tx_bps;
+            if (src == 1) {
+                s->rx_bytes = tot_rx;
+                s->tx_bytes = tot_tx;
+            }
+            return (s->rx_bps != old_rx || s->tx_bps != old_tx);
+        }
+    }
+
+    /* Initial sample or post-sleep wake (>12s gap): avoid flashing stale pre-sleep speed */
+    struct stat st_js;
+    time_t now_ep = time(NULL);
+    if (stat(STATE_PATH, &st_js) == 0 && now_ep > 0 && (now_ep - st_js.st_mtim.tv_sec) > 4) {
+        s->rx_bps = 0;
+        s->tx_bps = 0;
+    }
+    g_cached_rx_bps = s->rx_bps;
+    g_cached_tx_bps = s->tx_bps;
+    g_prev_wan_rx = tot_rx;
+    g_prev_wan_tx = tot_tx;
+    g_prev_wan_ms = now_ms ? now_ms : 1u;
+    return (s->rx_bps != old_rx || s->tx_bps != old_tx);
+}
+
+/* Sample 1s live per-client HW+SW throughput from /proc/net/u60_client_stats while screen is awake */
+static int sample_live_client_bps(u60_state_t *s)
+{
+    static char cbuf[6144];
+    int n = read_file_buf(CLIENT_STATS_PROC, cbuf, sizeof(cbuf));
+    if (n <= 0)
+        n = read_file_buf(CLIENT_STATS_DEBUGFS, cbuf, sizeof(cbuf));
+    if (n <= 8)
+        return 0;
+
+    uint64_t cur_ms = 0;
+    cli_rate_ent_t next_ent[MAX_CLI_RATE_CACHE];
+    int next_n = 0;
+
+    const char *lp = cbuf;
+    while (*lp) {
+        while (*lp == ' ' || *lp == '\t' || *lp == '\r') lp++;
+        const char *le = strchr(lp, '\n');
+        if (!strncmp(lp, "mono_ms", 7) && isspace((unsigned char)lp[7])) {
+            cur_ms = (uint64_t)strtoull(lp + 8, NULL, 10);
+        } else if (next_n < MAX_CLI_RATE_CACHE && isxdigit((unsigned char)lp[0]) &&
+                   isxdigit((unsigned char)lp[1]) && lp[2] == ':') {
+            char mraw[20];
+            unsigned long long dl = 0, ul = 0;
+            if (sscanf(lp, "%17s %llu %llu", mraw, &dl, &ul) == 3 && strlen(mraw) == 17) {
+                cli_rate_ent_t *ce = &next_ent[next_n++];
+                norm_mac_lc(mraw, ce->mac, sizeof(ce->mac));
+                ce->dl_bytes = (uint64_t)dl;
+                ce->ul_bytes = (uint64_t)ul;
+                ce->down_bps = 0;
+                ce->up_bps   = 0;
+            }
+        }
+        if (!le) break;
+        lp = le + 1;
+    }
+
+    if (cur_ms == 0)
+        return 0;
+
+    int updated = 0;
+    if (g_cli_rate_ms == 0 || cur_ms < g_cli_rate_ms || (cur_ms - g_cli_rate_ms) >= 350ULL) {
+        uint64_t dt_ms = (g_cli_rate_ms > 0 && cur_ms >= g_cli_rate_ms) ? (cur_ms - g_cli_rate_ms) : 0;
+        if (dt_ms >= 350ULL && dt_ms <= 30000ULL) {
+            for (int i = 0; i < next_n; i++) {
+                for (int j = 0; j < g_cli_rate_n; j++) {
+                    if (!strcmp(next_ent[i].mac, g_cli_rates[j].mac)) {
+                        if (next_ent[i].dl_bytes >= g_cli_rates[j].dl_bytes) {
+                            uint64_t ddl = next_ent[i].dl_bytes - g_cli_rates[j].dl_bytes;
+                            next_ent[i].down_bps = (long)((ddl * 8000ULL + dt_ms / 2ULL) / dt_ms);
+                        }
+                        if (next_ent[i].ul_bytes >= g_cli_rates[j].ul_bytes) {
+                            uint64_t dul = next_ent[i].ul_bytes - g_cli_rates[j].ul_bytes;
+                            next_ent[i].up_bps = (long)((dul * 8000ULL + dt_ms / 2ULL) / dt_ms);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        memcpy(g_cli_rates, next_ent, (size_t)next_n * sizeof(cli_rate_ent_t));
+        g_cli_rate_n  = next_n;
+        g_cli_rate_ms = cur_ms;
+        updated = 1;
+    }
+
+    for (int i = 0; i < s->client_n; i++) {
+        char mlc[18];
+        norm_mac_lc(s->clients[i].mac, mlc, sizeof(mlc));
+        if (!mlc[0]) continue;
+        for (int j = 0; j < g_cli_rate_n; j++) {
+            if (!strcmp(mlc, g_cli_rates[j].mac)) {
+                if (s->clients[i].down_bps != g_cli_rates[j].down_bps ||
+                    s->clients[i].up_bps != g_cli_rates[j].up_bps)
+                    updated = 1;
+                s->clients[i].down_bps = g_cli_rates[j].down_bps;
+                s->clients[i].up_bps   = g_cli_rates[j].up_bps;
+                break;
+            }
+        }
+    }
+    return updated;
+}
+
 static void push_hist(int *arr, int len, int val)
 {
     memmove(arr, arr + 1, (size_t)(len - 1) * sizeof(int));
@@ -1968,6 +2212,8 @@ int state_poll(u60_state_t *s, uint32_t now_ms)
                     if (json_get(item, "tx_mbps", v, sizeof(v))) cl->tx_mbps = (int)(atof(v) + 0.5);
                     if (json_get(item, "rx_mbps", v, sizeof(v))) cl->rx_mbps = (int)(atof(v) + 0.5);
                     cl->rate_mbps  = (int)json_get_int(item, "rate_mbps", cl->tx_mbps);
+                    cl->down_bps   = json_get_int(item, "down_bps", 0);
+                    cl->up_bps     = json_get_int(item, "up_bps", 0);
                     p = e + 1;
                 }
             }
@@ -1980,6 +2226,11 @@ int state_poll(u60_state_t *s, uint32_t now_ms)
         }
         changed = 1;
     }
+
+    if (sample_live_wan_bps(s, now_ms))
+        changed = 1;
+    if (sample_live_client_bps(s))
+        changed = 1;
 
     {
         int live_cpu = sample_proc_cpu_pct(s->cpu_pct);
@@ -2111,7 +2362,7 @@ int state_poll(u60_state_t *s, uint32_t now_ms)
         }
     }
 
-    if (now_ms - g_last_hist_ms >= 2000) {
+    if (now_ms - g_last_hist_ms >= 1000) {
         g_last_hist_ms = now_ms;
         push_hist(s->rx_hist, HIST_LEN, (int)(s->rx_bps / 1000));
         push_hist(s->tx_hist, HIST_LEN, (int)(s->tx_bps / 1000));
@@ -3288,6 +3539,10 @@ void state_load_demo(u60_state_t *s)
     snprintf(s->clients[0].ip, sizeof(s->clients[0].ip), "192.168.0.178");
     snprintf(s->clients[0].band, sizeof(s->clients[0].band), "5G");
     s->clients[0].signal_dbm = -48;
+    s->clients[0].rate_mbps  = 2401;
+    s->clients[0].tx_mbps    = 2401;
+    s->clients[0].down_bps   = 12800000;
+    s->clients[0].up_bps     = 2400000;
 
     {
         static const int demo_lat[LATENCY_ITEM_CNT] = { 46, 32, 29, 34, 38, 41 };

@@ -29,6 +29,7 @@
 #include <linux/pm_wakeup.h>
 #include <linux/power_supply.h>
 #include <linux/regmap.h>
+#include <linux/sched.h>
 #include <linux/soc/qcom/pdr.h>
 #include <linux/soc/qcom/pmic_glink.h>
 #include <linux/soc/qcom/smem.h>
@@ -110,6 +111,9 @@ enum mu5250_usb_prop {
 #define DEFAULT_RESTRICT_CUR_UA		1000000
 #define THERMAL_MITIGATION_STEP_UA	500000U
 #define DEFAULT_FCC_MAX_UA		6000000U
+#define SDP_ICL_UNCONFIGURED_UA		100000U
+#define SDP_ICL_MAX_UA			900000U
+#define USER_ICL_GUARD_MAX_UA		1500000U
 
 struct bc_set_notify_req {
 	struct pmic_glink_hdr hdr;
@@ -232,6 +236,12 @@ struct mu5250_bc_dev {
 	bool restrict_chg;
 	u32 restrict_cur_ua;
 	bool ship_mode_en;
+
+	struct mutex icl_lock;
+	u32 gadget_vbus_draw_ua;
+	u32 applied_sdp_icl_ua;
+	u32 user_icl_cap_ua;
+	bool gadget_vbus_seen;
 
 	unsigned long last_smb_poll_jiffies;
 	unsigned long bat_prop_ts[24];
@@ -377,6 +387,23 @@ static bool mu5250_bc_is_dedicated_charger_type(u32 rt)
 	default:
 		return false;
 	}
+}
+
+static bool mu5250_bc_is_pure_sdp(u32 real_type, u32 adap_type)
+{
+	return real_type == POWER_SUPPLY_USB_TYPE_SDP &&
+	       (adap_type == POWER_SUPPLY_USB_TYPE_SDP ||
+		adap_type == POWER_SUPPLY_USB_TYPE_UNKNOWN);
+}
+
+static u32 mu5250_bc_compute_sdp_icl_ua(u32 gadget_draw_ua, u32 user_cap_ua)
+{
+	u32 target_ua = clamp(gadget_draw_ua, SDP_ICL_UNCONFIGURED_UA,
+			      SDP_ICL_MAX_UA);
+
+	if (user_cap_ua > 0 && target_ua > user_cap_ua)
+		target_ua = user_cap_ua;
+	return target_ua;
 }
 
 bool mu5250_usb_powerbank_active(void)
@@ -859,6 +886,80 @@ static void mu5250_bc_fg_settle_worker(struct work_struct *work)
 
 static const char *mu5250_usb_real_type_name(u32 t);
 
+static void mu5250_bc_reset_sdp_icl_state(struct mu5250_bc_dev *bc)
+{
+	if (!bc)
+		return;
+
+	mutex_lock(&bc->icl_lock);
+	bc->gadget_vbus_draw_ua = 0;
+	bc->applied_sdp_icl_ua = 0;
+	bc->user_icl_cap_ua = 0;
+	bc->gadget_vbus_seen = false;
+	mutex_unlock(&bc->icl_lock);
+}
+
+/*
+ * Apply DWC3 gadget-negotiated VBUS draw (100 mA unconfigured, 500 mA USB 2.0,
+ * 900 mA USB 3.x) ONLY when connected to a pure BC1.2 SDP downstream port.
+ * Non-SDP supplies (DCP, HVDCP/QC3, CDP 1.5A, Type-C 1.5A/3.0A, USB-PD) are
+ * never touched by USB gadget configuration/disconnect events.
+ */
+static int mu5250_bc_sync_sdp_icl(struct mu5250_bc_dev *bc, bool from_gadget)
+{
+	u32 draw_ua, target_ua, prev_icl;
+	int ret = 0;
+
+	if (!bc || !READ_ONCE(bc->service_up))
+		return 0;
+
+	mutex_lock(&bc->icl_lock);
+	if (!bc->gadget_vbus_seen ||
+	    !mu5250_usb_sink_vbus_present() ||
+	    mu5250_usb_powerbank_active())
+		goto out_unlock;
+
+	if (from_gadget && READ_ONCE(bc->vbus_ready) &&
+	    !READ_ONCE(bc->charger_hiz_latched) &&
+	    READ_ONCE(bc->usb_real_type) == POWER_SUPPLY_USB_TYPE_UNKNOWN) {
+		WRITE_ONCE(bc->usb_prop_ts[USB_ONLINE], 0);
+		WRITE_ONCE(bc->usb_prop_ts[USB_VOLT_NOW], 0);
+		WRITE_ONCE(bc->usb_prop_ts[USB_ADAP_TYPE], 0);
+		WRITE_ONCE(bc->usb_prop_ts[USB_REAL_TYPE], 0);
+		(void)mu5250_bc_get_prop(bc, BC_USB_STATUS_GET, USB_ONLINE);
+		(void)mu5250_bc_get_prop(bc, BC_USB_STATUS_GET, USB_VOLT_NOW);
+		(void)mu5250_bc_get_prop(bc, BC_USB_STATUS_GET, USB_ADAP_TYPE);
+		(void)mu5250_bc_get_prop(bc, BC_USB_STATUS_GET, USB_REAL_TYPE);
+	}
+
+	if (!mu5250_bc_is_pure_sdp(READ_ONCE(bc->usb_real_type),
+				   READ_ONCE(bc->usb_type)))
+		goto out_unlock;
+
+	draw_ua = bc->gadget_vbus_draw_ua;
+	target_ua = mu5250_bc_compute_sdp_icl_ua(draw_ua, bc->user_icl_cap_ua);
+	prev_icl = READ_ONCE(bc->usb_icl);
+	if (bc->applied_sdp_icl_ua == target_ua &&
+	    abs((s32)prev_icl - (s32)target_ua) <= 50000)
+		goto out_unlock;
+
+	ret = mu5250_bc_set_prop(bc, BC_USB_STATUS_SET, USB_INPUT_CURR_LIMIT,
+				 target_ua);
+	if (!ret) {
+		bc->applied_sdp_icl_ua = target_ua;
+		bc->usb_icl = target_ua;
+		dev_info(bc->dev,
+			 "PM7550B SDP VBUS draw applied: gadget=%uuA -> icl=%uuA (prev=%uuA)\n",
+			 draw_ua, target_ua, prev_icl);
+		if (bc->usb_psy)
+			power_supply_changed(bc->usb_psy);
+	}
+
+out_unlock:
+	mutex_unlock(&bc->icl_lock);
+	return ret;
+}
+
 static void mu5250_bc_refresh_usb_fast(struct mu5250_bc_dev *bc)
 {
 	if (!bc || !bc->service_up)
@@ -1061,6 +1162,9 @@ out_unlock:
 		mod_delayed_work(system_wq, &bc->chg_check_work, next_delay);
 	mutex_unlock(&bc->usb_gate_lock);
 
+	if (cancel_chk)
+		mu5250_bc_reset_sdp_icl_state(bc);
+
 	mu5250_notify_dwc3_vbus(bc, force_sync);
 }
 
@@ -1123,6 +1227,7 @@ static void mu5250_bc_chg_check_worker(struct work_struct *work)
 		(void)mu5250_bc_get_prop(bc, BC_USB_STATUS_GET, USB_CURR_NOW);
 		mu5250_bc_poll_dual_smb1394(bc, true);
 		mu5250_bc_update_usb_data_gate(bc, false);
+		(void)mu5250_bc_sync_sdp_icl(bc, false);
 		dev_info(bc->dev,
 			 "PM7550B charger settled: real_type=%s(0x%x) adap=%u vbus=%uuV icl=%uuA iusb=%duA ibat=%duA smb1394=[%u/%u,%u/%u] hiz=%d\n",
 			 mu5250_usb_real_type_name(bc->usb_real_type), bc->usb_real_type,
@@ -1149,6 +1254,7 @@ static void mu5250_bc_chg_check_worker(struct work_struct *work)
 	}
 
 	mu5250_bc_update_usb_data_gate(bc, false);
+	(void)mu5250_bc_sync_sdp_icl(bc, false);
 }
 
 static void mu5250_bc_init_worker(struct work_struct *work)
@@ -1187,6 +1293,7 @@ static void mu5250_bc_init_worker(struct work_struct *work)
 	mu5250_bc_poll_dual_smb1394(bc, true);
 	WRITE_ONCE(bc->vbus_ready, true);
 	mu5250_bc_update_usb_data_gate(bc, true);
+	(void)mu5250_bc_sync_sdp_icl(bc, false);
 
 	dev_info(bc->dev,
 		 "PM7550B + Dual SMB1394 online: soc=%u%%(ready=%d) fcc=%u/%uuA vbat=%uuV vbus=%uuV real_type=%s(0x%x) smb1394=[master:%u/%u, slave:%u/%u]\n",
@@ -1217,6 +1324,7 @@ static void mu5250_bc_vbus_worker(struct work_struct *work)
 	mu5250_bc_refresh_usb_fast(bc);
 	WRITE_ONCE(bc->vbus_ready, true);
 	mu5250_bc_update_usb_data_gate(bc, false);
+	(void)mu5250_bc_sync_sdp_icl(bc, false);
 }
 
 static void mu5250_bc_pdr_notify(void *priv, int state)
@@ -1481,15 +1589,50 @@ static int mu5250_usb_set_prop(struct power_supply *psy,
 			       const union power_supply_propval *val)
 {
 	struct mu5250_bc_dev *bc = power_supply_get_drvdata(psy);
+	u32 u32_val;
 	int ret;
 
 	if (psp != POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
 		return -EINVAL;
 
+	u32_val = (u32)max(0, val->intval);
+
+	/*
+	 * DWC3 dwc3_vbus_draw_work runs in kernel workqueue context (PF_WQ_WORKER).
+	 * Record the gadget-negotiated VBUS draw and apply it strictly on pure SDP
+	 * ports so disconnect/unconfigured/500mA events never clobber DCP, HVDCP/QC3,
+	 * CDP, Type-C 1.5A/3.0A, or USB-PD input current limits.
+	 */
+	if (current->flags & PF_WQ_WORKER) {
+		mutex_lock(&bc->icl_lock);
+		bc->gadget_vbus_draw_ua = u32_val;
+		if (u32_val == 0 &&
+		    (!mu5250_usb_sink_vbus_present() || mu5250_usb_powerbank_active())) {
+			bc->gadget_vbus_seen = false;
+			bc->applied_sdp_icl_ua = 0;
+		} else {
+			bc->gadget_vbus_seen = true;
+		}
+		mutex_unlock(&bc->icl_lock);
+		return mu5250_bc_sync_sdp_icl(bc, true);
+	}
+
+	mutex_lock(&bc->icl_lock);
+	bc->user_icl_cap_ua = (u32_val > 0 && u32_val < USER_ICL_GUARD_MAX_UA) ?
+			      u32_val : 0;
+	if (bc->gadget_vbus_seen &&
+	    mu5250_bc_is_pure_sdp(READ_ONCE(bc->usb_real_type),
+				  READ_ONCE(bc->usb_type))) {
+		mutex_unlock(&bc->icl_lock);
+		return mu5250_bc_sync_sdp_icl(bc, false);
+	}
+	bc->applied_sdp_icl_ua = 0;
+	mutex_unlock(&bc->icl_lock);
+
 	ret = mu5250_bc_set_prop(bc, BC_USB_STATUS_SET, USB_INPUT_CURR_LIMIT,
-				 (u32)max(0, val->intval));
+				 u32_val);
 	if (!ret)
-		bc->usb_icl = (u32)max(0, val->intval);
+		bc->usb_icl = u32_val;
 	return ret;
 }
 
@@ -3531,6 +3674,7 @@ static int mu5250_bc_probe(struct auxiliary_device *adev,
 
 	mutex_init(&bc->lock);
 	mutex_init(&bc->usb_gate_lock);
+	mutex_init(&bc->icl_lock);
 	init_completion(&bc->ack);
 	bc->early_pullup_active = true;
 	bc->sink_charger_hiz = false;

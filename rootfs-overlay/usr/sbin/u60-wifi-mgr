@@ -2443,6 +2443,146 @@ function generate_runtime_configs() {
 	return { cfg, active_bands, slot0, slot2, repeater_active: rep_on, mlo_active: can_mlo };
 }
 
+const SSR_GEN_STATE_FILE     = '/tmp/u60-wifi-ssr.gen';
+const CLIENT_RATE_CACHE_FILE = '/tmp/u60-client-rates.json';
+
+function read_kernel_client_stats() {
+	let raw = fs.readfile('/proc/net/u60_client_stats');
+	if (!raw) raw = fs.readfile('/sys/kernel/debug/ipa_client_stats');
+	if (!raw) return null;
+	let mono_ms = 0;
+	let macs = {};
+	for (let ln in split(raw, '\n')) {
+		let s = trim(ln);
+		if (!s) continue;
+		let m;
+		if ((m = match(s, /^mono_ms\s+([0-9]+)/))) {
+			mono_ms = +m[1];
+		} else if ((m = match(s, /^([0-9a-fA-F:]{17})\s+([0-9]+)\s+([0-9]+)/))) {
+			macs[lc(m[1])] = {
+				down_bytes: +m[2],
+				up_bytes: +m[3]
+			};
+		}
+	}
+	if (mono_ms <= 0) {
+		let up = trim(fs.readfile('/proc/uptime') || '0');
+		mono_ms = int((+(split(up, /\s+/)[0] || 0)) * 1000);
+	}
+	return { mono_ms, macs };
+}
+
+function enrich_clients_realtime_rates(res_obj) {
+	if (!res_obj || type(res_obj.clients) != 'array') return res_obj;
+	let kst = read_kernel_client_stats();
+	if (!kst) {
+		for (let c in res_obj.clients) {
+			if (!c) continue;
+			c.down_bytes = +(c.down_bytes ?? 0);
+			c.up_bytes = +(c.up_bytes ?? 0);
+			c.down_bps = int(c.down_bps ?? 0);
+			c.up_bps = int(c.up_bps ?? 0);
+		}
+		return res_obj;
+	}
+	let now_ms = +kst.mono_ms;
+	let prev = safe_json(fs.readfile(CLIENT_RATE_CACHE_FILE), null);
+	if (!prev || type(prev) != 'object' || type(prev.by_mac) != 'object')
+		prev = { mono_ms: 0, by_mac: {} };
+	let dt_ms = (prev.mono_ms > 0) ? (now_ms - (+prev.mono_ms)) : 0;
+	let advance = (prev.mono_ms <= 0 || dt_ms < 0 || dt_ms >= 800);
+	let next_by_mac = advance ? {} : prev.by_mac;
+
+	res_obj.client_stats_ms = now_ms;
+	for (let c in res_obj.clients) {
+		if (!c || !c.mac) continue;
+		let mac = lc(c.mac);
+		let cur = kst.macs[mac];
+		let d_bytes = cur ? (+cur.down_bytes) : 0;
+		let u_bytes = cur ? (+cur.up_bytes) : 0;
+		let old = prev.by_mac[mac];
+		let d_bps = old ? int(old.down_bps ?? 0) : 0;
+		let u_bps = old ? int(old.up_bps ?? 0) : 0;
+
+		if (advance) {
+			if (old && dt_ms >= 800 && dt_ms <= 30000 &&
+			    d_bytes >= (+old.down_bytes) && u_bytes >= (+old.up_bytes)) {
+				d_bps = int(((d_bytes - (+old.down_bytes)) * 8000.0) / dt_ms + 0.5);
+				u_bps = int(((u_bytes - (+old.up_bytes)) * 8000.0) / dt_ms + 0.5);
+			} else {
+				d_bps = 0;
+				u_bps = 0;
+			}
+			next_by_mac[mac] = {
+				down_bytes: d_bytes,
+				up_bytes: u_bytes,
+				down_bps: d_bps,
+				up_bps: u_bps
+			};
+		}
+		c.down_bytes = d_bytes;
+		c.up_bytes = u_bytes;
+		c.down_bps = d_bps;
+		c.up_bps = u_bps;
+	}
+
+	if (advance) {
+		let tmp_f = `${CLIENT_RATE_CACHE_FILE}.tmp.${time()}`;
+		fs.writefile(tmp_f, sprintf('%J\n', { mono_ms: now_ms, by_mac: next_by_mac }));
+		fs.rename(tmp_f, CLIENT_RATE_CACHE_FILE);
+	}
+	return res_obj;
+}
+
+function handle_ath12k_ssr_gen_if_needed() {
+	let raw = fs.readfile('/sys/module/ath12k/parameters/u60_ssr_gen');
+	if (raw == null) return false;
+	let cur_gen = int(trim(raw) || '0');
+	let prev_raw = fs.readfile(SSR_GEN_STATE_FILE);
+	if (prev_raw == null) {
+		fs.writefile(SSR_GEN_STATE_FILE, `${cur_gen}\n`);
+		if (cur_gen <= 0) return false;
+	} else {
+		let prev_gen = int(trim(prev_raw) || '0');
+		if (cur_gen == prev_gen) return false;
+		let tmp_g = `${SSR_GEN_STATE_FILE}.tmp`;
+		fs.writefile(tmp_g, `${cur_gen}\n`);
+		fs.rename(tmp_g, SSR_GEN_STATE_FILE);
+		if (cur_gen < prev_gen) return false;
+	}
+
+	const HAPD_CLI = resolve_hapd_cli();
+	let kick_macs = {};
+	for (let ctrl_if in ['wlan0', 'wlan2', 'wlan2_link0', 'wlan2_link1']) {
+		if (!fs.access(`/var/run/hostapd/${ctrl_if}`)) continue;
+		let lst = sh(`${HAPD_CLI} -p /var/run/hostapd -i ${ctrl_if} list_sta`);
+		for (let smac in split(lst, /\s+/)) {
+			smac = lc(trim(smac));
+			if (match(smac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/))
+				kick_macs[smac] = true;
+		}
+	}
+	for (let nif in ['wlan0', 'wlan2']) {
+		if (!fs.access(`/sys/class/net/${nif}`)) continue;
+		let dmp = sh(`iw dev ${nif} station dump`);
+		for (let ln in split(dmp, '\n')) {
+			let m = match(ln, /^Station\s+([0-9a-fA-F:]{17})/);
+			if (m) kick_macs[lc(m[1])] = true;
+		}
+	}
+	for (let mac in keys(kick_macs)) {
+		for (let uif in ['wlan2', 'wlan0']) {
+			sh_rc(`ubus call hostapd.${uif} del_client '{"addr":"${mac}","reason":2,"deauth":true,"ban_time":0}'`);
+		}
+		for (let ctrl_if in ['wlan2_link0', 'wlan2_link1', 'wlan2', 'wlan0']) {
+			if (fs.access(`/var/run/hostapd/${ctrl_if}`))
+				sh_rc(`${HAPD_CLI} -p /var/run/hostapd -i ${ctrl_if} deauthenticate ${mac} reason=2`);
+		}
+	}
+	invalidate_wifi_status_cache(true);
+	return true;
+}
+
 function try_read_cached_status(ui_active, force_fresh, force_sta) {
 	if (force_fresh || force_sta) return null;
 	let cst = safe_json(fs.readfile(STATUS_CACHE_FILE), null);
@@ -2466,8 +2606,13 @@ function get_live_status(opts) {
 	let force_sta = !!(opts && opts.force_sta);
 	let ui_active = is_any_ui_active(is_daemon);
 
+	if (handle_ath12k_ssr_gen_if_needed()) {
+		force_fresh = true;
+		force_sta = true;
+	}
+
 	let hit = try_read_cached_status(ui_active, force_fresh, force_sta);
-	if (hit) return hit;
+	if (hit) return enrich_clients_realtime_rates(hit);
 
 	let mono_now = mono_uptime_sec();
 	let scache = safe_json(fs.readfile(STA_CACHE_FILE), null);
@@ -2562,6 +2707,7 @@ function get_live_status(opts) {
 		delete item._got_sig;
 		delete item._rate_est;
 		delete item._conn_sec;
+		delete item._has_drv_stats;
 
 		let prev = wifi_client_by_mac[item.mac];
 		if (prev) {
@@ -2676,10 +2822,10 @@ function get_live_status(opts) {
 
 		let cif = scache.ifaces[ifn];
 		let same_sta_cnt = (cif && num_sta > 0 &&
-		                    int(cif.num_sta) == num_sta &&
+		                    int(cif.raw_num_sta ?? cif.num_sta) == num_sta &&
 		                    int(cif.freq_mhz) == int(li.freq_mhz || 0) &&
 		                    type(cif.clients) == 'array' &&
-		                    length(cif.clients) == num_sta);
+		                    length(cif.clients) == int(cif.num_sta));
 		let has_fresh_unsettled = false;
 		if (same_sta_cnt && ui_active) {
 			for (let cc in cif.clients) {
@@ -2749,7 +2895,7 @@ function get_live_status(opts) {
 					flush_sta();
 					let mac = lc(sline);
 					let ls = leases[mac] || {};
-					cur_c = { mac, iface: net_if, band, wired: false, ip: ls.ip || '', hostname: ls.hostname || '', signal_dbm: -60, tx_mbps: 0, rx_mbps: 0, rate_mbps: 0, _got_sig: false, _rate_est: false, _conn_sec: 999 };
+					cur_c = { mac, iface: net_if, band, wired: false, ip: ls.ip || '', hostname: ls.hostname || '', signal_dbm: -60, tx_mbps: 0, rx_mbps: 0, rate_mbps: 0, _got_sig: false, _rate_est: false, _conn_sec: 999, _has_drv_stats: false };
 					cur_meta = { flags: '', ht_caps: 0, ht_mcs: '', supp_rates: '', signal_dbm: -60, got_sig: false };
 					sta_caps[mac] = cur_meta;
 				} else if (cur_c) {
@@ -2777,16 +2923,23 @@ function get_live_status(opts) {
 					else if ((m = match(sline, /^ht_caps_info=(0x[0-9a-fA-F]+|\d+)/))) cur_meta.ht_caps = int(m[1]);
 					else if ((m = match(sline, /^ht_mcs_bitmask=([0-9a-fA-F]+)/))) cur_meta.ht_mcs = lc(m[1]);
 					else if ((m = match(sline, /^supported_rates=(.+)$/))) cur_meta.supp_rates = m[1];
-					else if ((m = match(sline, /^connected_time=(\d+)/))) cur_c._conn_sec = int(m[1]);
+					else if ((m = match(sline, /^connected_time=(\d+)/))) {
+						cur_c._conn_sec = int(m[1]);
+						cur_c._has_drv_stats = true;
+					}
+					else if (match(sline, /^(rx_packets|inactive_msec)=(\d+)/)) {
+						cur_c._has_drv_stats = true;
+					}
 				}
 			}
 			flush_sta();
 
-			// Only fork `iw station dump` when hostapd_cli returned no entries or a station lacks rate info
+			// Always verify against kernel `iw station dump` if any hostapd entry lacks kernel driver stats
+			// (e.g. orphaned hostapd MLD partner-link STA stub after inactivity timeout) or lacks rate/signal
 			let need_iw_enrich = (num_sta > 0 && length(if_clients) == 0);
 			if (!need_iw_enrich && length(if_clients) > 0) {
 				for (let ic in if_clients) {
-					if ((ic.tx_mbps <= 0 && ic.rx_mbps <= 0) || !ic._got_sig) {
+					if (!ic._has_drv_stats || (ic.tx_mbps <= 0 && ic.rx_mbps <= 0) || !ic._got_sig) {
 						need_iw_enrich = true;
 						break;
 					}
@@ -2858,9 +3011,21 @@ function get_live_status(opts) {
 					for (let smac in split(sta_list, /\s+/)) {
 						smac = lc(trim(smac));
 						if (!match(smac, /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/)) continue;
+						if (!(smac in pmap)) continue;
 						let ls = leases[smac] || {};
-						push(if_clients, { mac: smac, iface: net_if, band, wired: false, ip: ls.ip || '', hostname: ls.hostname || '', signal_dbm: -60, tx_mbps: 0, rx_mbps: 0, rate_mbps: 0, _got_sig: false, _rate_est: false, _conn_sec: 999 });
+						push(if_clients, { mac: smac, iface: net_if, band, wired: false, ip: ls.ip || '', hostname: ls.hostname || '', signal_dbm: -60, tx_mbps: 0, rx_mbps: 0, rate_mbps: 0, _got_sig: false, _rate_est: false, _conn_sec: 999, _has_drv_stats: true });
 					}
+				} else {
+					let live_filtered = [];
+					for (let ic in if_clients) {
+						if (!ic._has_drv_stats && !(ic.mac in pmap)) {
+							// Orphaned hostapd MLD partner-link stub absent from kernel mac80211: reap & skip
+							sh_rc(`${HAPD_CLI} -p /var/run/hostapd -i ${ctrl_if} deauthenticate ${ic.mac}`);
+							continue;
+						}
+						push(live_filtered, ic);
+					}
+					if_clients = live_filtered;
 				}
 				let lid = li.mlo ? int(li.mlo_link_id ?? -1) : -1;
 				for (let ic in if_clients) {
@@ -2906,6 +3071,7 @@ function get_live_status(opts) {
 			scache.ifaces[ifn] = {
 				ts_mono: mono_now,
 				num_sta: length(if_clients),
+				raw_num_sta: num_sta,
 				freq_mhz: int(li.freq_mhz || 0),
 				clients: if_clients
 			};
@@ -2917,6 +3083,7 @@ function get_live_status(opts) {
 		delete cl._got_sig;
 		delete cl._rate_est;
 		delete cl._conn_sec;
+		delete cl._has_drv_stats;
 	}
 
 	// Detect active Wired USB/LAN clients (Mac / Windows / iPhone / Android on ecm0, rndis0, usb0, ncm0)
@@ -3187,7 +3354,7 @@ function get_live_status(opts) {
 		_ui_active: ui_active
 	};
 	write_json_private(STATUS_CACHE_FILE, res_obj);
-	return res_obj;
+	return enrich_clients_realtime_rates(res_obj);
 }
 
 function resume_ext_if_paused() {}

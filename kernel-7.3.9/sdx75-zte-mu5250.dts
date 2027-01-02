@@ -1261,6 +1261,7 @@
 	dr_mode = "otg";
 	usb-role-switch;
 	role-switch-default-mode = "peripheral";
+	usb-psy-name = "usb";
 	tx-fifo-resize;
 	snps,dis_u2_susphy_quirk;
 	snps,dis_enblslpm_quirk;

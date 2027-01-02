@@ -74,6 +74,8 @@ typedef struct {
     int  tx_mbps;
     int  rx_mbps;
     int  rate_mbps;
+    long down_bps;
+    long up_bps;
 } u60_client_t;
 
 typedef struct {

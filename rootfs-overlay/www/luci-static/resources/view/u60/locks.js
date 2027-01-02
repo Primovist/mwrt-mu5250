@@ -302,7 +302,7 @@ return view.extend({
 				if (found.scanning) {
 					statusEl.textContent = '⏳ 正在全频段扫描周边运营商基站（约需 15～45 秒，期间蜂窝数据短暂挂起，扫描结束后自动恢复）…';
 				} else if (job.selecting || found.confirming) {
-					statusEl.textContent = '⏳ 正在向所选运营商发起注册并等待 NAS 驻留确认（若被拒将自动回滚恢复原网络）…';
+					statusEl.textContent = '⏳ 正在切换选网设置，等待基带确认…';
 				} else if (job.ts && reported !== reportKey && (!job.slot || job.slot === slot)) {
 					reported = reportKey;
 					if (!job.ok) {
@@ -853,7 +853,8 @@ return view.extend({
 						var reply = JSON.parse((res && res.stdout) || '{}');
 						if (!res || res.code !== 0 || !reply.ok)
 							throw new Error(reply.error || '基带未接受制式设置');
-						toastInfo('网络制式已更新为 ' + item[1]);
+						toastInfo('网络制式已更新为 ' + item[1] +
+							(reply.plmn_pending ? '，已保留手动选网，等待网络注册' : ''));
 						window.setTimeout(function() { self.refreshAllFromState(false); }, 1200);
 					}).catch(function(err) {
 						ui.addNotification(null, E('p', '网络制式设置失败：' + (err && err.message ? err.message : err)), 'warning');
