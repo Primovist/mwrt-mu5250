@@ -1,5 +1,3 @@
-[OK] patch --dry-run -p1 --fuzz=0 PASSED across 133 files! Size: 552028
-diff -uNr a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
 --- a/arch/arm64/boot/dts/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/arch/arm64/boot/dts/qcom/Makefile	2026-12-16 15:40:30.021543975 +0800
 @@ -336,6 +336,7 @@
@@ -10,7 +8,6 @@ diff -uNr a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefil
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-cqm-evk.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-cqs-evk.dtb
  dtb-$(CONFIG_ARCH_QCOM)	+= shikra-iqs-evk.dtb
-diff -uNr a/arch/arm64/boot/dts/qcom/sdx75.dtsi b/arch/arm64/boot/dts/qcom/sdx75.dtsi
 --- a/arch/arm64/boot/dts/qcom/sdx75.dtsi	2026-12-14 18:18:42.000000000 +0800
 +++ b/arch/arm64/boot/dts/qcom/sdx75.dtsi	2026-12-16 23:13:21.902377286 +0800
 @@ -1019,7 +1019,8 @@
@@ -23,7 +20,6 @@ diff -uNr a/arch/arm64/boot/dts/qcom/sdx75.dtsi b/arch/arm64/boot/dts/qcom/sdx75
  			compatible = "qcom,sdx75-dwc3", "qcom,snps-dwc3";
  			reg = <0x0 0x0a600000 0x0 0xfc100>;
  
-diff -uNr a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
 --- a/arch/arm64/kernel/head.S	2026-12-14 18:18:42.000000000 +0800
 +++ b/arch/arm64/kernel/head.S	2026-12-19 19:31:48.827228566 +0800
 @@ -85,6 +85,22 @@
@@ -251,7 +247,6 @@ diff -uNr a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
  	/*
  	 * Initialize CPU registers with task-specific and cpu-specific context.
  	 *
-diff -uNr a/drivers/clk/qcom/gcc-sdx75.c b/drivers/clk/qcom/gcc-sdx75.c
 --- a/drivers/clk/qcom/gcc-sdx75.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/clk/qcom/gcc-sdx75.c	2026-12-19 13:12:06.634034339 +0800
 @@ -2433,7 +2433,12 @@
@@ -306,7 +301,6 @@ diff -uNr a/drivers/clk/qcom/gcc-sdx75.c b/drivers/clk/qcom/gcc-sdx75.c
  	.flags = RETAIN_FF_ENABLE,
  };
  
-diff -uNr a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
 --- a/drivers/cpuidle/cpuidle-psci.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/cpuidle/cpuidle-psci.c	2026-12-24 16:13:33.640477524 +0800
 @@ -45,6 +45,10 @@
@@ -337,7 +331,6 @@ diff -uNr a/drivers/cpuidle/cpuidle-psci.c b/drivers/cpuidle/cpuidle-psci.c
  
  	trace_psci_domain_idle_enter(dev->cpu, state, s2idle);
  	ret = psci_cpu_suspend_enter(state) ? -1 : idx;
-diff -uNr a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
 --- a/drivers/firmware/qcom/qcom_scm.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/firmware/qcom/qcom_scm.c	2027-01-02 15:45:47.829922922 +0800
 @@ -706,12 +706,18 @@
@@ -359,7 +352,6 @@ diff -uNr a/drivers/firmware/qcom/qcom_scm.c b/drivers/firmware/qcom/qcom_scm.c
  }
  
  void qcom_scm_pas_metadata_release(struct qcom_scm_pas_context *ctx)
-diff -uNr a/drivers/gpu/drm/tiny/Kconfig b/drivers/gpu/drm/tiny/Kconfig
 --- a/drivers/gpu/drm/tiny/Kconfig	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/gpu/drm/tiny/Kconfig	2026-12-16 22:15:25.382159127 +0800
 @@ -215,3 +215,12 @@
@@ -375,7 +367,6 @@ diff -uNr a/drivers/gpu/drm/tiny/Kconfig b/drivers/gpu/drm/tiny/Kconfig
 +	select DRM_GEM_DMA_HELPER
 +	help
 +	  DRM/KMS driver for Qualcomm SDX75 QPIC LCDC driving Sitronix ST77926.
-diff -uNr a/drivers/gpu/drm/tiny/Makefile b/drivers/gpu/drm/tiny/Makefile
 --- a/drivers/gpu/drm/tiny/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/gpu/drm/tiny/Makefile	2026-12-16 21:48:05.434194066 +0800
 @@ -15,3 +15,4 @@
@@ -383,7 +374,6 @@ diff -uNr a/drivers/gpu/drm/tiny/Makefile b/drivers/gpu/drm/tiny/Makefile
  obj-$(CONFIG_TINYDRM_REPAPER)		+= repaper.o
  obj-$(CONFIG_TINYDRM_SHARP_MEMORY)	+= sharp-memory.o
 +obj-$(CONFIG_DRM_QCOM_QPIC_ST77926) += qcom_qpic_display.o
-diff -uNr a/drivers/input/misc/pm8941-pwrkey.c b/drivers/input/misc/pm8941-pwrkey.c
 --- a/drivers/input/misc/pm8941-pwrkey.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/input/misc/pm8941-pwrkey.c	2026-12-24 15:30:26.331354448 +0800
 @@ -15,6 +15,7 @@
@@ -405,7 +395,6 @@ diff -uNr a/drivers/input/misc/pm8941-pwrkey.c b/drivers/input/misc/pm8941-pwrke
  	sts &= pwrkey->data->status_bit;
  
  	if (pwrkey->sw_debounce_time_us && !sts)
-diff -uNr a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
 --- a/drivers/input/touchscreen/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/input/touchscreen/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -119,3 +119,4 @@
@@ -413,7 +402,6 @@ diff -uNr a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makef
  obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
  obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
 +obj-y += sitronix_mu5250_ts.o
-diff -uNr a/drivers/interconnect/qcom/sdx75.c b/drivers/interconnect/qcom/sdx75.c
 --- a/drivers/interconnect/qcom/sdx75.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/interconnect/qcom/sdx75.c	2026-12-24 16:13:33.638477518 +0800
 @@ -740,8 +740,10 @@
@@ -443,7 +431,6 @@ diff -uNr a/drivers/interconnect/qcom/sdx75.c b/drivers/interconnect/qcom/sdx75.
  	.num_nodes = 21,
  	.nodes = { &xm_pcie3_0, &xm_pcie3_1,
  		   &xm_pcie3_2, &qhm_audio,
-diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.c b/drivers/iommu/arm/arm-smmu/arm-smmu.c
 --- a/drivers/iommu/arm/arm-smmu/arm-smmu.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/iommu/arm/arm-smmu/arm-smmu.c	2026-12-24 17:02:05.627496241 +0800
 @@ -2258,6 +2258,10 @@
@@ -508,7 +495,6 @@ diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.c b/drivers/iommu/arm/arm-smmu/a
  	SET_RUNTIME_PM_OPS(arm_smmu_runtime_suspend,
  			   arm_smmu_runtime_resume, NULL)
  };
-diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/arm-smmu.h
 --- a/drivers/iommu/arm/arm-smmu/arm-smmu.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h	2026-12-24 15:32:10.438013038 +0800
 @@ -335,6 +335,7 @@
@@ -519,7 +505,6 @@ diff -uNr a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/a
  
  	spinlock_t			global_sync_lock;
  
-diff -uNr a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
 --- a/drivers/iommu/dma-iommu.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/iommu/dma-iommu.c	2026-12-16 20:50:44.162224214 +0800
 @@ -547,6 +547,9 @@
@@ -532,7 +517,6 @@ diff -uNr a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
  	return 0;
  }
  
-diff -uNr a/drivers/irqchip/qcom-pdc.c b/drivers/irqchip/qcom-pdc.c
 --- a/drivers/irqchip/qcom-pdc.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/irqchip/qcom-pdc.c	2026-12-24 17:37:37.517005164 +0800
 @@ -124,6 +124,10 @@
@@ -599,7 +583,6 @@ diff -uNr a/drivers/irqchip/qcom-pdc.c b/drivers/irqchip/qcom-pdc.c
  		pdc->cfg_fields = &pdc_cfg_v3_2;
  		pdc->regs = &pdc_v3_2;
  		pdc->enable_intr = pdc_enable_intr_cfg;
-diff -uNr a/drivers/leds/Makefile b/drivers/leds/Makefile
 --- a/drivers/leds/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/leds/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -127,3 +127,4 @@
@@ -607,7 +590,6 @@ diff -uNr a/drivers/leds/Makefile b/drivers/leds/Makefile
  # Simatic LED drivers
  obj-y					+= simatic/
 +obj-y += aw9523b_bl.o
-diff -uNr a/drivers/mmc/host/sdhci-msm.c b/drivers/mmc/host/sdhci-msm.c
 --- a/drivers/mmc/host/sdhci-msm.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/mmc/host/sdhci-msm.c	2026-12-25 15:54:40.080214946 +0800
 @@ -311,7 +311,28 @@
@@ -796,7 +778,6 @@ diff -uNr a/drivers/mmc/host/sdhci-msm.c b/drivers/mmc/host/sdhci-msm.c
  	ret = sdhci_msm_ice_resume(msm_host);
  	if (ret)
  		return ret;
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c	2026-12-30 18:30:21.344310614 +0800
 @@ -8,6 +8,7 @@
@@ -912,7 +893,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.c b/drivers/net/eth
 +MODULE_ALIAS_RTNL_LINK("rmnet_eth");
  MODULE_DESCRIPTION("Qualcomm RmNet MAP driver");
  MODULE_LICENSE("GPL v2");
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h	2026-12-30 18:30:21.342310592 +0800
 @@ -54,6 +54,7 @@
@@ -923,7 +903,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_config.h b/drivers/net/eth
  
  struct rmnet_vnd_stats {
  	u64 rx_pkts;
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c	2026-12-30 18:30:21.344310614 +0800
 @@ -4,6 +4,9 @@
@@ -1094,7 +1073,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_handlers.c b/drivers/net/e
  
  	dev_queue_xmit(skb);
  	return;
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c	2027-01-02 15:00:17.749584323 +0800
 @@ -81,6 +81,11 @@
@@ -1120,7 +1098,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c b/drivers/ne
 +	if (rc == RMNET_MAP_COMMAND_ACK || rc == RMNET_MAP_COMMAND_UNSUPPORTED)
  		rmnet_map_send_ack(skb, rc, port);
  }
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c	2026-12-30 18:30:21.345310626 +0800
 @@ -285,6 +285,9 @@
@@ -1188,7 +1165,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_data.c b/drivers/net/e
  	INIT_WORK(&port->agg_wq, rmnet_map_flush_tx_packet_work);
  }
  
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c	2026-12-30 18:30:21.343310603 +0800
 @@ -64,6 +64,7 @@
@@ -1307,7 +1283,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.c b/drivers/net/ethern
  	}
  
  	return rc;
-diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h
 --- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h	2026-12-30 18:30:21.342310592 +0800
 @@ -19,6 +19,7 @@
@@ -1318,7 +1293,6 @@ diff -uNr a/drivers/net/ethernet/qualcomm/rmnet/rmnet_vnd.h b/drivers/net/ethern
  int rmnet_vnd_validate_real_dev_mtu(struct net_device *real_dev);
  int rmnet_vnd_update_dev_mtu(struct rmnet_port *port,
  			     struct net_device *real_dev);
-diff -uNr a/drivers/net/ipa/Makefile b/drivers/net/ipa/Makefile
 --- a/drivers/net/ipa/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/Makefile	2026-12-18 10:33:28.889940898 +0800
 @@ -2,16 +2,16 @@
@@ -1341,7 +1315,6 @@ diff -uNr a/drivers/net/ipa/Makefile b/drivers/net/ipa/Makefile
  				ipa_table.o ipa_interrupt.o gsi.o gsi_reg.o \
  				gsi_trans.o ipa_gsi.o ipa_smp2p.o ipa_uc.o \
  				ipa_endpoint.o ipa_cmd.o ipa_modem.o \
-diff -uNr a/drivers/net/ipa/gsi.c b/drivers/net/ipa/gsi.c
 --- a/drivers/net/ipa/gsi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/gsi.c	2026-12-26 15:16:47.181640116 +0800
 @@ -191,8 +191,8 @@
@@ -2129,7 +2102,6 @@ diff -uNr a/drivers/net/ipa/gsi.c b/drivers/net/ipa/gsi.c
  /* Inverse of gsi_init() */
  void gsi_exit(struct gsi *gsi)
  {
-diff -uNr a/drivers/net/ipa/gsi.h b/drivers/net/ipa/gsi.h
 --- a/drivers/net/ipa/gsi.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/gsi.h	2026-12-26 13:22:57.492928979 +0800
 @@ -8,13 +8,14 @@
@@ -2201,7 +2173,6 @@ diff -uNr a/drivers/net/ipa/gsi.h b/drivers/net/ipa/gsi.h
 +void gsi_u60_xdci_channel_teardown(struct gsi *gsi, u32 ch_id, u32 evt_id);
 +
  #endif /* _GSI_H_ */
-diff -uNr a/drivers/net/ipa/gsi_reg.c b/drivers/net/ipa/gsi_reg.c
 --- a/drivers/net/ipa/gsi_reg.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/gsi_reg.c	2026-12-26 02:30:48.802060379 +0800
 @@ -112,6 +112,7 @@
@@ -2220,7 +2191,6 @@ diff -uNr a/drivers/net/ipa/gsi_reg.c b/drivers/net/ipa/gsi_reg.c
  	gsi->virt = ioremap(res->start, size);
  	if (!gsi->virt) {
  		dev_err(dev, "unable to remap \"gsi\" memory\n");
-diff -uNr a/drivers/net/ipa/gsi_trans.c b/drivers/net/ipa/gsi_trans.c
 --- a/drivers/net/ipa/gsi_trans.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/gsi_trans.c	2026-12-20 01:58:44.578432466 +0800
 @@ -463,7 +463,8 @@
@@ -2296,7 +2266,6 @@ diff -uNr a/drivers/net/ipa/gsi_trans.c b/drivers/net/ipa/gsi_trans.c
  
  	/* The tre_avail field is what ultimately limits the number of
  	 * outstanding transactions and their resources.  A transaction
-diff -uNr a/drivers/net/ipa/ipa.h b/drivers/net/ipa/ipa.h
 --- a/drivers/net/ipa/ipa.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa.h	2026-12-18 10:33:28.889940898 +0800
 @@ -105,6 +105,8 @@
@@ -2321,7 +2290,6 @@ diff -uNr a/drivers/net/ipa/ipa.h b/drivers/net/ipa/ipa.h
 +			       const void *data2, u32 length);
 +
  #endif /* _IPA_H_ */
-diff -uNr a/drivers/net/ipa/ipa_cmd.c b/drivers/net/ipa/ipa_cmd.c
 --- a/drivers/net/ipa/ipa_cmd.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_cmd.c	2026-12-20 01:58:44.578432466 +0800
 @@ -121,7 +121,10 @@
@@ -2559,7 +2527,6 @@ diff -uNr a/drivers/net/ipa/ipa_cmd.c b/drivers/net/ipa/ipa_cmd.c
  }
  
  /* Init function for immediate commands; there is no ipa_cmd_exit() */
-diff -uNr a/drivers/net/ipa/ipa_cmd.h b/drivers/net/ipa/ipa_cmd.h
 --- a/drivers/net/ipa/ipa_cmd.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_cmd.h	2026-12-18 13:34:42.150012165 +0800
 @@ -33,10 +33,13 @@
@@ -2593,7 +2560,6 @@ diff -uNr a/drivers/net/ipa/ipa_cmd.h b/drivers/net/ipa/ipa_cmd.h
  
  /**
   * ipa_cmd_pipeline_clear_count() - # commands required to clear pipeline
-diff -uNr a/drivers/net/ipa/ipa_data.h b/drivers/net/ipa/ipa_data.h
 --- a/drivers/net/ipa/ipa_data.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_data.h	2026-12-16 16:53:53.473759950 +0800
 @@ -255,5 +255,6 @@
@@ -2603,7 +2569,6 @@ diff -uNr a/drivers/net/ipa/ipa_data.h b/drivers/net/ipa/ipa_data.h
 +extern const struct ipa_data ipa_data_v6_0;
  
  #endif /* _IPA_DATA_H_ */
-diff -uNr a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
 --- a/drivers/net/ipa/ipa_endpoint.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_endpoint.c	2026-12-26 02:33:53.840882662 +0800
 @@ -9,6 +9,7 @@
@@ -2891,7 +2856,6 @@ diff -uNr a/drivers/net/ipa/ipa_endpoint.c b/drivers/net/ipa/ipa_endpoint.c
  	/* Make sure the set of filtered endpoints is valid */
  	if (!ipa_filtered_valid(ipa, filtered)) {
  		ipa_endpoint_exit(ipa);
-diff -uNr a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
 --- a/drivers/net/ipa/ipa_endpoint.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_endpoint.h	2026-12-30 18:30:05.903133451 +0800
 @@ -26,8 +26,10 @@
@@ -2919,7 +2883,6 @@ diff -uNr a/drivers/net/ipa/ipa_endpoint.h b/drivers/net/ipa/ipa_endpoint.h
  
  /**
   * struct ipa_endpoint_tx - Endpoint configuration for TX endpoints
-diff -uNr a/drivers/net/ipa/ipa_gsi.c b/drivers/net/ipa/ipa_gsi.c
 --- a/drivers/net/ipa/ipa_gsi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_gsi.c	2026-12-30 21:03:32.230160198 +0800
 @@ -5,6 +5,7 @@
@@ -2972,7 +2935,6 @@ diff -uNr a/drivers/net/ipa/ipa_gsi.c b/drivers/net/ipa/ipa_gsi.c
  }
  
  /* Indicate whether an endpoint config data entry is "empty" */
-diff -uNr a/drivers/net/ipa/ipa_main.c b/drivers/net/ipa/ipa_main.c
 --- a/drivers/net/ipa/ipa_main.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_main.c	2026-12-26 16:51:40.975999832 +0800
 @@ -5,7 +5,9 @@
@@ -3173,7 +3135,6 @@ diff -uNr a/drivers/net/ipa/ipa_main.c b/drivers/net/ipa/ipa_main.c
  	.driver	= {
  		.name		= "ipa",
  		.pm		= &ipa_pm_ops,
-diff -uNr a/drivers/net/ipa/ipa_mem.c b/drivers/net/ipa/ipa_mem.c
 --- a/drivers/net/ipa/ipa_mem.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_mem.c	2026-12-16 19:42:37.668141542 +0800
 @@ -547,6 +547,10 @@
@@ -3211,7 +3172,6 @@ diff -uNr a/drivers/net/ipa/ipa_mem.c b/drivers/net/ipa/ipa_mem.c
  	if (ret) {
  		dev_err(dev, "error %d setting DMA mask\n", ret);
  		return ret;
-diff -uNr a/drivers/net/ipa/ipa_mem.h b/drivers/net/ipa/ipa_mem.h
 --- a/drivers/net/ipa/ipa_mem.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_mem.h	2026-12-16 16:53:53.470759926 +0800
 @@ -43,7 +43,7 @@
@@ -3223,7 +3183,6 @@ diff -uNr a/drivers/net/ipa/ipa_mem.h b/drivers/net/ipa/ipa_mem.h
  
  /* IPA-resident memory region ids */
  enum ipa_mem_id {
-diff -uNr a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
 --- a/drivers/net/ipa/ipa_modem.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_modem.c	2027-01-01 02:52:35.149190662 +0800
 @@ -13,6 +13,7 @@
@@ -3531,7 +3490,6 @@ diff -uNr a/drivers/net/ipa/ipa_modem.c b/drivers/net/ipa/ipa_modem.c
  	ipa_endpoint_modem_pause_all(ipa, true);
  
  	ipa_endpoint_modem_hol_block_clear_all(ipa);
-diff -uNr a/drivers/net/ipa/ipa_power.c b/drivers/net/ipa/ipa_power.c
 --- a/drivers/net/ipa/ipa_power.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_power.c	2026-12-18 10:33:28.889940898 +0800
 @@ -126,7 +126,9 @@
@@ -3556,9 +3514,8 @@ diff -uNr a/drivers/net/ipa/ipa_power.c b/drivers/net/ipa/ipa_power.c
  	}
  
  	return 0;
-diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
 --- a/drivers/net/ipa/ipa_qmi.c	2026-12-14 18:18:42.000000000 +0800
-+++ b/drivers/net/ipa/ipa_qmi.c	2027-01-02 15:03:46.886836730 +0800
++++ b/drivers/net/ipa/ipa_qmi.c	2027-01-02 18:11:21.369519535 +0800
 @@ -4,10 +4,14 @@
   * Copyright (C) 2018-2024 Linaro Ltd.
   */
@@ -3574,7 +3531,30 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  #include "ipa.h"
  #include "ipa_mem.h"
  #include "ipa_modem.h"
-@@ -229,7 +233,441 @@
+@@ -154,12 +158,21 @@
+ 
+ 	ipa_qmi = container_of(qmi, struct ipa_qmi, server_handle);
+ 
++	/* U60_IPA_QMI_BYE_MODEM_NODE_FILTER */
++	/* QRTR broadcasts QRTR_TYPE_BYE for every remote processor (including
++	 * WCN7850 Wi-Fi MHI node 7). Ignore BYE events from non-modem QRTR
++	 * nodes so a Wi-Fi SSR never wipes active modem_sq / modem_ready.
++	 */
++	if (!ipa_qmi->modem_sq.sq_family ||
++	    ipa_qmi->modem_sq.sq_node != node)
++		return;
++
+ 	/* The modem client and server go away at the same time */
+ 	memset(&ipa_qmi->modem_sq, 0, sizeof(ipa_qmi->modem_sq));
+ 
+ 	/* initial_boot doesn't change when modem reboots */
+ 	/* uc_ready doesn't change when modem reboots */
+-	ipa_qmi->modem_ready = false;
++	WRITE_ONCE(ipa_qmi->modem_ready, false);
+ 	ipa_qmi->indication_requested = false;
+ 	ipa_qmi->indication_sent = false;
+ }
+@@ -229,7 +242,441 @@
  	}
  }
  
@@ -4017,7 +3997,7 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  static const struct qmi_msg_handler ipa_server_msg_handlers[] = {
  	{
  		.type		= QMI_REQUEST,
-@@ -240,6 +678,27 @@
+@@ -240,6 +687,27 @@
  	},
  	{
  		.type		= QMI_REQUEST,
@@ -4045,7 +4025,7 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  		.msg_id		= IPA_QMI_DRIVER_INIT_COMPLETE,
  		.ei		= ipa_driver_init_complete_req_ei,
  		.decoded_size	= IPA_QMI_DRIVER_INIT_COMPLETE_REQ_SZ,
-@@ -292,8 +751,9 @@
+@@ -292,8 +760,9 @@
  	if (req.platform_type_valid)
  		return &req;
  
@@ -4056,7 +4036,7 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  
  	mem = ipa_mem_find(ipa, IPA_MEM_MODEM_HEADER);
  	if (mem->size) {
-@@ -394,6 +854,25 @@
+@@ -394,6 +863,25 @@
  		}
  	}
  
@@ -4082,7 +4062,43 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  	return &req;
  }
  
-@@ -520,6 +999,461 @@
+@@ -432,7 +920,7 @@
+ 		dev_err(dev, "error %d awaiting init driver response\n", ret);
+ 
+ 	if (!ret) {
+-		ipa_qmi->modem_ready = true;
++		WRITE_ONCE(ipa_qmi->modem_ready, true);
+ 		ipa_qmi_ready(ipa_qmi);		/* We might be ready now */
+ 	} else {
+ 		/* If any error occurs we need to cancel the transaction */
+@@ -460,8 +948,26 @@
+ 	return 0;
+ }
+ 
++/* U60_IPA_QMI_CLIENT_DEL_SERVER_MODEM_NODE */
++static void
++ipa_client_del_server(struct qmi_handle *qmi, struct qmi_service *svc)
++{
++	struct ipa_qmi *ipa_qmi;
++
++	ipa_qmi = container_of(qmi, struct ipa_qmi, client_handle);
++	if (!ipa_qmi->modem_sq.sq_family ||
++	    ipa_qmi->modem_sq.sq_node != svc->node)
++		return;
++
++	memset(&ipa_qmi->modem_sq, 0, sizeof(ipa_qmi->modem_sq));
++	WRITE_ONCE(ipa_qmi->modem_ready, false);
++	ipa_qmi->indication_requested = false;
++	ipa_qmi->indication_sent = false;
++}
++
+ static const struct qmi_ops ipa_client_ops = {
+ 	.new_server	= ipa_client_new_server,
++	.del_server	= ipa_client_del_server,
+ };
+ 
+ /* Set up for QMI message exchange */
+@@ -520,6 +1026,461 @@
  	return ret;
  }
  
@@ -4544,7 +4560,6 @@ diff -uNr a/drivers/net/ipa/ipa_qmi.c b/drivers/net/ipa/ipa_qmi.c
  /* Tear down IPA QMI handles */
  void ipa_qmi_teardown(struct ipa *ipa)
  {
-diff -uNr a/drivers/net/ipa/ipa_qmi_msg.c b/drivers/net/ipa/ipa_qmi_msg.c
 --- a/drivers/net/ipa/ipa_qmi_msg.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_qmi_msg.c	2026-12-16 17:22:05.610337074 +0800
 @@ -229,6 +229,36 @@
@@ -4647,7 +4662,6 @@ diff -uNr a/drivers/net/ipa/ipa_qmi_msg.c b/drivers/net/ipa/ipa_qmi_msg.c
  		.data_type	= QMI_EOTI,
  	},
  };
-diff -uNr a/drivers/net/ipa/ipa_qmi_msg.h b/drivers/net/ipa/ipa_qmi_msg.h
 --- a/drivers/net/ipa/ipa_qmi_msg.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_qmi_msg.h	2026-12-18 13:34:42.151012154 +0800
 @@ -18,7 +18,11 @@
@@ -4708,7 +4722,6 @@ diff -uNr a/drivers/net/ipa/ipa_qmi_msg.h b/drivers/net/ipa/ipa_qmi_msg.h
  };
  
  /* The response to a IPA_QMI_INIT_DRIVER request begins with a standard
-diff -uNr a/drivers/net/ipa/ipa_reg.c b/drivers/net/ipa/ipa_reg.c
 --- a/drivers/net/ipa/ipa_reg.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_reg.c	2026-12-16 16:53:53.472759942 +0800
 @@ -42,15 +42,22 @@
@@ -4745,7 +4758,6 @@ diff -uNr a/drivers/net/ipa/ipa_reg.c b/drivers/net/ipa/ipa_reg.c
  	default:
  		return NULL;
  	}
-diff -uNr a/drivers/net/ipa/ipa_reg.h b/drivers/net/ipa/ipa_reg.h
 --- a/drivers/net/ipa/ipa_reg.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_reg.h	2026-12-16 16:53:53.472759942 +0800
 @@ -94,6 +94,7 @@
@@ -4783,7 +4795,6 @@ diff -uNr a/drivers/net/ipa/ipa_reg.h b/drivers/net/ipa/ipa_reg.h
  
  const struct reg *ipa_reg(struct ipa *ipa, enum ipa_reg_id reg_id);
  
-diff -uNr a/drivers/net/ipa/ipa_resource.c b/drivers/net/ipa/ipa_resource.c
 --- a/drivers/net/ipa/ipa_resource.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_resource.c	2026-12-16 16:53:53.472759942 +0800
 @@ -159,6 +159,61 @@
@@ -4860,7 +4871,6 @@ diff -uNr a/drivers/net/ipa/ipa_resource.c b/drivers/net/ipa/ipa_resource.c
  	for (i = 0; i < data->resource_src_count; i++)
  		ipa_resource_config_src(ipa, i, data);
  
-diff -uNr a/drivers/net/ipa/ipa_smp2p.c b/drivers/net/ipa/ipa_smp2p.c
 --- a/drivers/net/ipa/ipa_smp2p.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_smp2p.c	2027-01-02 14:59:45.303389844 +0800
 @@ -9,6 +9,7 @@
@@ -4882,7 +4892,6 @@ diff -uNr a/drivers/net/ipa/ipa_smp2p.c b/drivers/net/ipa/ipa_smp2p.c
  	ipa_smp2p_notify(smp2p);
  
  	return IRQ_HANDLED;
-diff -uNr a/drivers/net/ipa/ipa_sysfs.c b/drivers/net/ipa/ipa_sysfs.c
 --- a/drivers/net/ipa/ipa_sysfs.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_sysfs.c	2026-12-16 16:53:53.470759926 +0800
 @@ -43,6 +43,8 @@
@@ -4894,7 +4903,6 @@ diff -uNr a/drivers/net/ipa/ipa_sysfs.c b/drivers/net/ipa/ipa_sysfs.c
  	default:
  		return "0.0";	/* Should not happen */
  	}
-diff -uNr a/drivers/net/ipa/ipa_table.c b/drivers/net/ipa/ipa_table.c
 --- a/drivers/net/ipa/ipa_table.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_table.c	2027-01-02 14:59:45.301389832 +0800
 @@ -9,6 +9,7 @@
@@ -5022,7 +5030,6 @@ diff -uNr a/drivers/net/ipa/ipa_table.c b/drivers/net/ipa/ipa_table.c
  		if (endpoint->ee_id == ee_id)
  			ipa_filter_tuple_zero(endpoint);
  	}
-diff -uNr a/drivers/net/ipa/ipa_version.h b/drivers/net/ipa/ipa_version.h
 --- a/drivers/net/ipa/ipa_version.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/ipa_version.h	2026-12-16 16:53:53.470759926 +0800
 @@ -46,6 +46,7 @@
@@ -5033,7 +5040,6 @@ diff -uNr a/drivers/net/ipa/ipa_version.h b/drivers/net/ipa/ipa_version.h
  	IPA_VERSION_COUNT,			/* Last; not a version */
  };
  
-diff -uNr a/drivers/net/ipa/reg/gsi_reg-v5.0.c b/drivers/net/ipa/reg/gsi_reg-v5.0.c
 --- a/drivers/net/ipa/reg/gsi_reg-v5.0.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/ipa/reg/gsi_reg-v5.0.c	2026-12-16 16:53:53.470759926 +0800
 @@ -10,8 +10,8 @@
@@ -5067,7 +5073,6 @@ diff -uNr a/drivers/net/ipa/reg/gsi_reg-v5.0.c b/drivers/net/ipa/reg/gsi_reg-v5.
  
  REG(CNTXT_SRC_EV_CH_IRQ, cntxt_src_ev_ch_irq, 0x0002509c + 0x12000 * GSI_EE_AP);
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/Makefile b/drivers/net/wireless/ath/ath12k/Makefile
 --- a/drivers/net/wireless/ath/ath12k/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/Makefile	2026-12-30 00:17:28.714084649 +0800
 @@ -20,7 +20,8 @@
@@ -5080,7 +5085,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/Makefile b/drivers/net/wireless/ath/
  
  ath12k-$(CONFIG_ATH12K_AHB) += ahb.o
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/core.c b/drivers/net/wireless/ath/ath12k/core.c
 --- a/drivers/net/wireless/ath/ath12k/core.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/core.c	2027-01-01 02:52:35.154190695 +0800
 @@ -25,7 +25,7 @@
@@ -5177,9 +5181,8 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.c b/drivers/net/wireless/ath/at
  	ath12k_hif_irq_disable(ab);
  	ath12k_hif_ce_irq_disable(ab);
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/ath12k/core.h
 --- a/drivers/net/wireless/ath/ath12k/core.h	2026-12-14 18:18:42.000000000 +0800
-+++ b/drivers/net/wireless/ath/ath12k/core.h	2026-12-31 16:24:32.085777775 +0800
++++ b/drivers/net/wireless/ath/ath12k/core.h	2027-01-02 18:11:21.370519540 +0800
 @@ -121,6 +121,8 @@
  	ATH12K_SKB_HW_80211_ENCAP = BIT(0),
  	ATH12K_SKB_CIPHER_SET = BIT(1),
@@ -5263,7 +5266,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
  };
  
  struct ath12k_sta {
-@@ -528,6 +554,20 @@
+@@ -528,6 +554,22 @@
  	enum ieee80211_sta_state state;
  
  	bool enable_4addr;
@@ -5273,7 +5276,9 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
 +	u8 u60_fw_assoc_link_id;
 +	/* U60_ATH12K_STA_TX_STALL_AND_TTLM_FIELDS */
 +	/* U60_ATH12K_STA_LAST_RX_ACT_NS */
++	/* U60_ATH12K_STA_LAST_2G_RX_NS */
 +	u64 u60_last_rx_act_ns;
++	u64 u60_last_2g_rx_ns;
 +	u64 u60_last_tx_enq_ns;
 +	u64 u60_last_tx_compl_ns;
 +	u64 u60_tx_compl_seq;
@@ -5284,7 +5289,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
  };
  
  #define ATH12K_HALF_20MHZ_BW	10
-@@ -643,6 +683,7 @@
+@@ -643,6 +685,7 @@
  	} mac;
  
  	unsigned long dev_flags;
@@ -5292,7 +5297,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
  	unsigned int filter_flags;
  	u32 min_tx_power;
  	u32 max_tx_power;
-@@ -862,6 +903,7 @@
+@@ -862,6 +905,7 @@
  struct ath12k_fw_pdev {
  	u32 pdev_id;
  	u32 phy_id;
@@ -5300,7 +5305,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
  	u32 supported_bands;
  };
  
-@@ -1314,6 +1356,17 @@
+@@ -1314,6 +1358,17 @@
  	return (struct ath12k_skb_rxcb *)skb->cb;
  }
  
@@ -5318,7 +5323,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/core.h b/drivers/net/wireless/ath/at
  static inline struct ath12k_vif *ath12k_vif_to_ahvif(struct ieee80211_vif *vif)
  {
  	return (struct ath12k_vif *)vif->drv_priv;
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp.c b/drivers/net/wireless/ath/ath12k/dp.c
 --- a/drivers/net/wireless/ath/ath12k/dp.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp.c	2027-01-02 03:25:51.242043996 +0800
 @@ -34,12 +34,33 @@
@@ -5517,7 +5521,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp.c b/drivers/net/wireless/ath/ath1
  	ath12k_dp_link_desc_cleanup(ab, dp->link_desc_banks,
  				    HAL_WBM_IDLE_LINK, &dp->wbm_idle_ring);
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp.h b/drivers/net/wireless/ath/ath12k/dp.h
 --- a/drivers/net/wireless/ath/ath12k/dp.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp.h	2027-01-01 04:36:07.795316383 +0800
 @@ -71,6 +71,7 @@
@@ -5631,7 +5634,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp.h b/drivers/net/wireless/ath/ath1
 +					  const struct cfg80211_chan_def *chandef);
 +
  #endif
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_cmn.h b/drivers/net/wireless/ath/ath12k/dp_cmn.h
 --- a/drivers/net/wireless/ath/ath12k/dp_cmn.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_cmn.h	2026-12-30 00:17:28.714084649 +0800
 @@ -80,6 +80,8 @@
@@ -5643,7 +5645,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_cmn.h b/drivers/net/wireless/ath/
  };
  
  static inline struct ath12k_dp_link_vif *
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_htt.c b/drivers/net/wireless/ath/ath12k/dp_htt.c
 --- a/drivers/net/wireless/ath/ath12k/dp_htt.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_htt.c	2026-12-30 15:01:27.259843432 +0800
 @@ -183,6 +183,29 @@
@@ -5742,7 +5743,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_htt.c b/drivers/net/wireless/ath/
  			} else {
  				*htt_ring_id = HTT_RXDMA_HOST_BUF_RING;
  				*htt_ring_type = HTT_SW_TO_HW_RING;
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_mon.c b/drivers/net/wireless/ath/ath12k/dp_mon.c
 --- a/drivers/net/wireless/ath/ath12k/dp_mon.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_mon.c	2026-12-30 00:17:28.715084655 +0800
 @@ -790,8 +790,11 @@
@@ -5771,7 +5771,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_mon.c b/drivers/net/wireless/ath/
  	rx_stats = peer->peer_stats.rx_stats;
  	if (!rx_stats)
  		return;
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.c b/drivers/net/wireless/ath/ath12k/dp_peer.c
 --- a/drivers/net/wireless/ath/ath12k/dp_peer.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_peer.c	2026-12-30 00:17:29.132087235 +0800
 @@ -447,6 +447,43 @@
@@ -5848,7 +5847,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.c b/drivers/net/wireless/ath
  	info->rssi_comb = link_peer->rssi_comb;
  	info->signal_avg = ewma_avg_rssi_read(&link_peer->avg_rssi);
  }
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.h b/drivers/net/wireless/ath/ath12k/dp_peer.h
 --- a/drivers/net/wireless/ath/ath12k/dp_peer.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_peer.h	2026-12-30 15:01:27.245843337 +0800
 @@ -107,6 +107,8 @@
@@ -5884,7 +5882,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_peer.h b/drivers/net/wireless/ath
  void ath12k_dp_link_peer_free(struct ath12k_dp_link_peer *peer);
  int ath12k_dp_peer_fixup_peer_id(struct ath12k_base *ab, const u8 *peer_addr,
  				 u16 peer_id);
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.c b/drivers/net/wireless/ath/ath12k/dp_rx.c
 --- a/drivers/net/wireless/ath/ath12k/dp_rx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_rx.c	2027-01-02 03:25:25.610912519 +0800
 @@ -7,6 +7,7 @@
@@ -7015,7 +7012,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.c b/drivers/net/wireless/ath/a
  	return 0;
  }
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.h b/drivers/net/wireless/ath/ath12k/dp_rx.h
 --- a/drivers/net/wireless/ath/ath12k/dp_rx.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_rx.h	2027-01-02 03:25:25.610912519 +0800
 @@ -37,6 +37,7 @@
@@ -7052,7 +7048,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_rx.h b/drivers/net/wireless/ath/a
 +void ath12k_dp_mark_tid_as_inactive_ext(struct ath12k_dp *dp, int peer_id,
 +					dma_addr_t qaddr, u8 tid);
  #endif /* ATH12K_DP_RX_H */
-diff -uNr a/drivers/net/wireless/ath/ath12k/dp_tx.c b/drivers/net/wireless/ath/ath12k/dp_tx.c
 --- a/drivers/net/wireless/ath/ath12k/dp_tx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/dp_tx.c	2026-12-30 00:17:28.715084655 +0800
 @@ -35,6 +35,11 @@
@@ -7129,7 +7124,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/dp_tx.c b/drivers/net/wireless/ath/a
  
  out:
  	return ret;
-diff -uNr a/drivers/net/wireless/ath/ath12k/hif.h b/drivers/net/wireless/ath/ath12k/hif.h
 --- a/drivers/net/wireless/ath/ath12k/hif.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/hif.h	2026-12-30 00:17:28.715084655 +0800
 @@ -31,8 +31,15 @@
@@ -7148,9 +7142,8 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/hif.h b/drivers/net/wireless/ath/ath
  static inline int ath12k_hif_map_service_to_pipe(struct ath12k_base *ab, u16 service_id,
  						 u8 *ul_pipe, u8 *dl_pipe)
  {
-diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath12k/mac.c
 --- a/drivers/net/wireless/ath/ath12k/mac.c	2026-12-14 18:18:42.000000000 +0800
-+++ b/drivers/net/wireless/ath/ath12k/mac.c	2027-01-02 03:25:25.615912545 +0800
++++ b/drivers/net/wireless/ath/ath12k/mac.c	2027-01-02 18:11:21.374519562 +0800
 @@ -7,6 +7,11 @@
  #include <net/mac80211.h>
  #include <net/cfg80211.h>
@@ -7925,7 +7918,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  				ret = ath12k_mac_set_key(arvif->ar, cmd, arvif,
  							 arsta, key);
  				if (ret)
-@@ -6727,6 +7241,554 @@
+@@ -6727,6 +7241,613 @@
  	return 0;
  }
  
@@ -7996,10 +7989,47 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +	ret_hi = ath12k_wmi_set_peer_param(prim_arvif->ar, prim_arsta->addr,
 +					   prim_arvif->vdev_id,
 +					   WMI_PEER_AUTHORIZE, 1);
++	WRITE_ONCE(arsta->u60_last_reclaim_ns, ktime_get_mono_fast_ns());
 +	atomic64_inc(&u60_mlo_reclaim_exec_cnt);
 +	ath12k_dbg(prim_arvif->ar->ab, ATH12K_DBG_MAC,
 +		   "u60_mlo: reclaimed MLO DL link %u -> %u for mld %pM (ret2g=%d rethi=%d)\n",
 +		   arsta->link_id, prim_lid, sta->addr, ret_2g, ret_hi);
++}
++
++/* U60_ATH12K_MLO_TX_STALL_REQUIRE_2G_RX */
++/* Only permit TX-stall fallback WMI reclaims when a genuine dormant 2.4 GHz
++ * link RX/PPDU event occurred more recently than the last reclaim on the
++ * dormant link. Prevents false-positive 40-75 ms MLO TQM flushes during pure
++ * 5 GHz PSM micro-sleeps when 2.4 GHz link activity is zero.
++ */
++static bool ath12k_mac_u60_has_unreclaimed_2g_rx(struct ath12k_sta *ahsta)
++{
++	unsigned long links_map;
++	u64 last_2g_ns;
++	bool pending = false;
++	u8 lid;
++
++	if (!ahsta)
++		return false;
++
++	last_2g_ns = READ_ONCE(ahsta->u60_last_2g_rx_ns);
++	if (!last_2g_ns)
++		return false;
++
++	rcu_read_lock();
++	links_map = READ_ONCE(ahsta->links_map);
++	for_each_set_bit(lid, &links_map, IEEE80211_MLD_MAX_NUM_LINKS) {
++		struct ath12k_link_sta *arsta =
++			rcu_dereference(ahsta->link[lid]);
++
++		if (arsta && READ_ONCE(arsta->u60_wnm_sleep_pinned)) {
++			pending = last_2g_ns >
++				  READ_ONCE(arsta->u60_last_reclaim_ns);
++			break;
++		}
++	}
++	rcu_read_unlock();
++	return pending;
 +}
 +
 +/* U60_ATH12K_MLO_FAST_RECLAIM_AND_TTLM_V2 */
@@ -8034,6 +8064,8 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +static void ath12k_mac_u60_queue_arsta_reclaim(struct ath12k_sta *ahsta,
 +					       struct ath12k_link_sta *arsta)
 +{
++	if (ahsta)
++		WRITE_ONCE(ahsta->u60_last_2g_rx_ns, ktime_get_mono_fast_ns());
 +	if (ath12k_mac_u60_queue_arsta_reclaim_ns(ahsta, arsta,
 +						  2ULL * NSEC_PER_MSEC))
 +		atomic64_inc(&u60_mlo_reclaim_dp_cnt);
@@ -8085,6 +8117,14 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +	since = READ_ONCE(ahsta->u60_stall_since_ns);
 +	if (!since)
 +		return;
++
++	/* U60_ATH12K_TX_WD_GATE_ON_2G_RX */
++	if (!READ_ONCE(ahsta->u60_last_2g_rx_ns) ||
++	    READ_ONCE(ahsta->u60_last_2g_rx_ns) <=
++	    READ_ONCE(arsta->u60_last_reclaim_ns)) {
++		WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
++		return;
++	}
 +
 +	cseq = READ_ONCE(ahsta->u60_tx_compl_seq);
 +	base_cseq = READ_ONCE(ahsta->u60_stall_base_compl);
@@ -8233,6 +8273,12 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +
 +	now_ns = ktime_get_mono_fast_ns();
 +	WRITE_ONCE(ahsta->u60_last_tx_enq_ns, now_ns);
++	/* U60_ATH12K_TX_ENQ_GATE_ON_2G_RX */
++	if (likely(!ath12k_mac_u60_has_unreclaimed_2g_rx(ahsta))) {
++		if (READ_ONCE(ahsta->u60_stall_since_ns))
++			WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
++		return;
++	}
 +	rx_ns = READ_ONCE(ahsta->u60_last_rx_act_ns);
 +	if (!rx_ns || now_ns - rx_ns > 3ULL * NSEC_PER_SEC) {
 +		if (READ_ONCE(ahsta->u60_stall_since_ns))
@@ -8334,6 +8380,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +	/* 1. Direct RX hit on a dormant 2.4 GHz link peer or 2.4 GHz vdev */
 +	if (!(READ_ONCE(ahsta->u60_t2lm_link_map) & BIT(peer->link_id)) ||
 +	    peer->vdev_id != vdev_id) {
++		WRITE_ONCE(ahsta->u60_last_2g_rx_ns, now_ns);
 +		if (ath12k_mac_u60_queue_ahsta_dormant_reclaim(ahsta,
 +							       2ULL * NSEC_PER_MSEC))
 +			atomic64_inc(&u60_mlo_reclaim_wdi3_2g_cnt);
@@ -8344,6 +8391,11 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +	since = READ_ONCE(ahsta->u60_stall_since_ns);
 +	if (likely(!since))
 +		return;
++	/* U60_ATH12K_WDI3_RX_TX_STALL_GATE_ON_2G_RX */
++	if (likely(!ath12k_mac_u60_has_unreclaimed_2g_rx(ahsta))) {
++		WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
++		return;
++	}
 +	if (READ_ONCE(ahsta->u60_tx_compl_seq) !=
 +	    READ_ONCE(ahsta->u60_stall_base_compl)) {
 +		WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
@@ -8480,7 +8532,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  static void ath12k_sta_rc_update_wk(struct wiphy *wiphy, struct wiphy_work *wk)
  {
  	struct ieee80211_link_sta *link_sta;
-@@ -6749,6 +7811,11 @@
+@@ -6749,6 +7870,11 @@
  	lockdep_assert_wiphy(wiphy);
  
  	arsta = container_of(wk, struct ath12k_link_sta, update_wk);
@@ -8492,7 +8544,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	sta = ath12k_ahsta_to_sta(arsta->ahsta);
  	arvif = arsta->arvif;
  	vif = ath12k_ahvif_to_vif(arvif->ahvif);
-@@ -6926,6 +7993,7 @@
+@@ -6926,6 +8052,7 @@
  	}
  }
  
@@ -8500,7 +8552,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  static void ath12k_mac_free_unassign_link_sta(struct ath12k_hw *ah,
  					      struct ath12k_sta *ahsta,
  					      u8 link_id)
-@@ -6941,13 +8009,27 @@
+@@ -6941,13 +8068,27 @@
  	if (WARN_ON(!arsta))
  		return;
  
@@ -8529,7 +8581,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		arsta->link_id = ATH12K_INVALID_LINK_ID;
  		arsta->ahsta = NULL;
  		arsta->arvif = NULL;
-@@ -6992,7 +8074,9 @@
+@@ -6992,7 +8133,9 @@
  	if (arvif->ahvif->vdev_type == WMI_VDEV_TYPE_STA && !sta->tdls)
  		return;
  
@@ -8540,7 +8592,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	if (arvif->num_stations) {
  		arvif->num_stations--;
-@@ -7017,7 +8101,17 @@
+@@ -7017,7 +8160,17 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -8559,7 +8611,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	spin_lock_bh(&dp->dp_lock);
  
-@@ -7105,6 +8199,70 @@
+@@ -7105,6 +8258,70 @@
  	return 0;
  }
  
@@ -8630,7 +8682,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  static int ath12k_mac_station_remove(struct ath12k *ar,
  				     struct ath12k_link_vif *arvif,
  				     struct ath12k_link_sta *arsta)
-@@ -7117,6 +8275,11 @@
+@@ -7117,6 +8334,11 @@
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
  	wiphy_work_cancel(ar->ah->hw->wiphy, &arsta->update_wk);
@@ -8642,7 +8694,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	if (ahvif->vdev_type == WMI_VDEV_TYPE_STA) {
  		ath12k_bss_disassoc(ar, arvif);
-@@ -7129,9 +8292,15 @@
+@@ -7129,9 +8351,15 @@
  	if (sta->mlo)
  		return ret;
  
@@ -8658,7 +8710,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	if (ret)
  		ath12k_warn(ar->ab, "Failed to delete peer: %pM for VDEV: %d\n",
  			    arsta->addr, arvif->vdev_id);
-@@ -7139,13 +8308,14 @@
+@@ -7139,13 +8367,14 @@
  		ath12k_dbg(ar->ab, ATH12K_DBG_MAC, "Removed peer: %pM for VDEV: %d\n",
  			   arsta->addr, arvif->vdev_id);
  
@@ -8675,7 +8727,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		ath12k_link_sta_rhash_delete(ar->ab, arsta);
  
  	spin_unlock_bh(&ar->ab->base_lock);
-@@ -7157,6 +8327,23 @@
+@@ -7157,6 +8386,23 @@
  	return ret;
  }
  
@@ -8699,7 +8751,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  static int ath12k_mac_station_add(struct ath12k *ar,
  				  struct ath12k_link_vif *arvif,
  				  struct ath12k_link_sta *arsta)
-@@ -7170,6 +8357,13 @@
+@@ -7170,6 +8416,13 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -8713,7 +8765,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	ret = ath12k_mac_inc_num_stations(arvif, arsta);
  	if (ret) {
  		ath12k_warn(ab, "refusing to associate station: too many connected already (%d)\n",
-@@ -7200,7 +8394,12 @@
+@@ -7200,7 +8453,12 @@
  	peer_param.vdev_id = arvif->vdev_id;
  	peer_param.peer_addr = arsta->addr;
  	peer_param.peer_type = WMI_PEER_TYPE_DEFAULT;
@@ -8727,7 +8779,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	ret = ath12k_peer_create(ar, arvif, sta, &peer_param);
  	if (ret) {
-@@ -7243,7 +8442,11 @@
+@@ -7243,7 +8501,11 @@
  	return 0;
  
  free_peer:
@@ -8739,7 +8791,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	spin_lock_bh(&ab->base_lock);
  	ath12k_link_sta_rhash_delete(ab, arsta);
  	spin_unlock_bh(&ab->base_lock);
-@@ -7299,6 +8502,14 @@
+@@ -7299,6 +8561,14 @@
  	ahsta->ahvif = ahvif;
  
  	wiphy_work_init(&arsta->update_wk, ath12k_sta_rc_update_wk);
@@ -8754,14 +8806,16 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	rcu_assign_pointer(ahsta->link[link_id], arsta);
  
-@@ -7318,6 +8529,19 @@
+@@ -7318,6 +8588,21 @@
  
  	lockdep_assert_wiphy(ah->hw->wiphy);
  
 +	/* U60_ATH12K_ML_STA_REMOVE_DISARM_UPFRONT */
 +	/* U60_ATH12K_ML_STA_REMOVE_KEEP_FW_PEER_DEL */
++	/* U60_ATH12K_ML_STA_REMOVE_CLR_LAST_2G_NS */
 +	WRITE_ONCE(ahsta->u60_t2lm_pinned, false);
 +	WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
++	WRITE_ONCE(ahsta->u60_last_2g_rx_ns, 0);
 +	links = ahsta->links_map;
 +	for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
 +		arsta = wiphy_dereference(ah->hw->wiphy, ahsta->link[link_id]);
@@ -8774,7 +8828,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	ath12k_peer_mlo_link_peers_delete(ahvif, ahsta);
  
  	/* validate link station removal and clear arsta links */
-@@ -7361,6 +8585,10 @@
+@@ -7361,6 +8646,10 @@
  	ath12k_dbg(ab, ATH12K_DBG_MAC, "mac handle link %u sta %pM state %d -> %d\n",
  		   arsta->link_id, arsta->addr, old_state, new_state);
  
@@ -8785,7 +8839,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	/* IEEE80211_STA_NONE -> IEEE80211_STA_NOTEXIST: Remove the station
  	 * from driver
  	 */
-@@ -7400,7 +8628,12 @@
+@@ -7400,7 +8689,12 @@
  	 */
  	} else if (old_state == IEEE80211_STA_ASSOC &&
  		   new_state == IEEE80211_STA_AUTHORIZED) {
@@ -8799,7 +8853,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		if (ret) {
  			ath12k_warn(ab, "Failed to authorize station: %pM\n",
  				    arsta->addr);
-@@ -7422,7 +8655,9 @@
+@@ -7422,7 +8716,9 @@
  	 */
  	} else if (old_state == IEEE80211_STA_AUTHORIZED &&
  		   new_state == IEEE80211_STA_ASSOC) {
@@ -8810,7 +8864,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	/* IEEE80211_STA_ASSOC -> IEEE80211_STA_AUTH: disassoc peer connected to
  	 * AP/mesh/ADHOC vif type.
-@@ -7432,7 +8667,8 @@
+@@ -7432,7 +8728,8 @@
  		   (vif->type == NL80211_IFTYPE_AP ||
  		    vif->type == NL80211_IFTYPE_MESH_POINT ||
  		    vif->type == NL80211_IFTYPE_ADHOC)) {
@@ -8820,7 +8874,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		if (ret)
  			ath12k_warn(ab, "Failed to disassociate station: %pM\n",
  				    arsta->addr);
-@@ -7763,6 +8999,261 @@
+@@ -7763,6 +9060,261 @@
  	return 0;
  }
  
@@ -9082,7 +9136,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  int ath12k_mac_op_sta_state(struct ieee80211_hw *hw,
  			    struct ieee80211_vif *vif,
  			    struct ieee80211_sta *sta,
-@@ -7787,6 +9278,12 @@
+@@ -7787,6 +9339,12 @@
  	if (ieee80211_vif_is_mld(vif) && sta->valid_links) {
  		WARN_ON(!sta->mlo && hweight16(sta->valid_links) != 1);
  		link_id = ffs(sta->valid_links) - 1;
@@ -9095,7 +9149,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	}
  
  	/* IEEE80211_STA_NOTEXIST -> IEEE80211_STA_NONE:
-@@ -7796,14 +9293,70 @@
+@@ -7796,14 +9354,72 @@
  	 */
  	if (old_state == IEEE80211_STA_NOTEXIST &&
  	    new_state == IEEE80211_STA_NONE) {
@@ -9109,8 +9163,10 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
 +			unsigned long old_map = ahsta->links_map;
 +			u8 old_lid;
 +
++			/* U60_ATH12K_RECONFIG_STA_CLR_LAST_2G_NS */
 +			WRITE_ONCE(ahsta->u60_t2lm_pinned, false);
 +			WRITE_ONCE(ahsta->u60_stall_since_ns, 0);
++			WRITE_ONCE(ahsta->u60_last_2g_rx_ns, 0);
 +			for_each_set_bit(old_lid, &old_map,
 +					 IEEE80211_MLD_MAX_NUM_LINKS) {
 +				struct ath12k_link_sta *old_arsta;
@@ -9168,7 +9224,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  			if (ah->host_alloc_ml_id) {
  				ahsta->ml_peer_id = ath12k_peer_ml_alloc(ah);
  				if (ahsta->ml_peer_id == ATH12K_MLO_PEER_ID_INVALID) {
-@@ -7861,6 +9414,36 @@
+@@ -7861,6 +9477,36 @@
  
  			arsta->is_assoc_link = true;
  			ahsta->assoc_link_id = link_id;
@@ -9205,7 +9261,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		}
  	}
  
-@@ -7894,29 +9477,112 @@
+@@ -7894,29 +9540,112 @@
  	}
  
  	/* Handle all the other state transitions in generic way */
@@ -9337,7 +9393,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		}
  	}
  
-@@ -7951,11 +9617,29 @@
+@@ -7951,11 +9680,29 @@
  		ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
  	}
  
@@ -9368,7 +9424,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  peer_delete:
  	ath12k_dp_peer_delete(&ah->dp_hw, sta->addr, sta);
  ml_peer_id_clear:
-@@ -7985,11 +9669,14 @@
+@@ -7985,11 +9732,14 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -9385,7 +9441,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	if (sta->deflink.txpwr.type == NL80211_TX_POWER_AUTOMATIC) {
  		txpwr = 0;
-@@ -8078,6 +9765,11 @@
+@@ -8078,6 +9828,11 @@
  			    link_sta->link_id, sta->addr);
  		return;
  	}
@@ -9397,7 +9453,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	spin_lock_bh(&dp->dp_lock);
  
  	peer = ath12k_dp_link_peer_find_by_vdev_and_addr(dp, arvif->vdev_id,
-@@ -8221,30 +9913,48 @@
+@@ -8221,30 +9976,48 @@
  	if (WARN_ON(ahsta->links_map == 0))
  		return -EINVAL;
  
@@ -9465,7 +9521,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	}
  
  	return 0;
-@@ -8383,7 +10093,8 @@
+@@ -8383,7 +10156,8 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -9475,7 +9531,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		return -EINVAL;
  
  	arvif = wiphy_dereference(hw->wiphy, ahvif->link[link_id]);
-@@ -8392,9 +10103,9 @@
+@@ -8392,9 +10166,9 @@
  		if (!cache)
  			return -ENOSPC;
  
@@ -9488,7 +9544,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  		return 0;
  	}
-@@ -9266,6 +10977,11 @@
+@@ -9266,6 +11040,11 @@
  		}
  	}
  
@@ -9500,7 +9556,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	paddr = dma_map_single(ab->dev, skb->data, skb->len, DMA_TO_DEVICE);
  	if (dma_mapping_error(ab->dev, paddr)) {
  		ath12k_warn(ab, "failed to DMA map mgmt Tx buffer\n");
-@@ -9604,6 +11320,112 @@
+@@ -9604,6 +11383,112 @@
  }
  EXPORT_SYMBOL(ath12k_mlo_mcast_update_tx_link_address);
  
@@ -9613,7 +9669,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  /* Note: called under rcu_read_lock() */
  u8 ath12k_mac_get_tx_link(struct ieee80211_sta *sta, struct ieee80211_vif *vif,
  			  u8 link, struct sk_buff *skb, u32 info_flags)
-@@ -9619,6 +11441,18 @@
+@@ -9619,6 +11504,18 @@
  		if (link != IEEE80211_LINK_UNSPECIFIED)
  			return link;
  
@@ -9632,7 +9688,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		return ahvif->deflink.link_id;
  	}
  
-@@ -9644,16 +11478,152 @@
+@@ -9644,16 +11541,152 @@
  		return link;
  	}
  
@@ -9793,7 +9849,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	if (!ieee80211_is_mgmt(hdr->frame_control))
  		return link;
-@@ -9934,6 +11904,10 @@
+@@ -9934,6 +11967,10 @@
  		return -EINVAL;
  	}
  
@@ -9804,7 +9860,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	for_each_ar(ah, ar, i) {
  		ret = ath12k_mac_start(ar);
  		if (ret) {
-@@ -10085,6 +12059,7 @@
+@@ -10085,6 +12122,7 @@
  	for_each_ar(ah, ar, i)
  		ath12k_mac_stop(ar);
  
@@ -9812,7 +9868,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	mutex_unlock(&ah->hw_mutex);
  }
  EXPORT_SYMBOL(ath12k_mac_op_stop);
-@@ -10205,12 +12180,33 @@
+@@ -10205,12 +12243,33 @@
  	return 0;
  }
  
@@ -9847,7 +9903,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	u32 param_id, param_value;
  	int ret;
  
-@@ -10221,6 +12217,23 @@
+@@ -10221,6 +12280,23 @@
  					IEEE80211_OFFLOAD_DECAP_ENABLED |
  					IEEE80211_OFFLOAD_ENCAP_MCAST |
  					IEEE80211_OFFLOAD_ENCAP_4ADDR);
@@ -9871,7 +9927,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	if (vif->offload_flags & IEEE80211_OFFLOAD_ENCAP_ENABLED)
  		ahvif->dp_vif.tx_encap_type = ATH12K_HW_TXRX_ETHERNET;
-@@ -10256,6 +12269,9 @@
+@@ -10256,6 +12332,9 @@
  			    arvif->vdev_id, ret);
  		vif->offload_flags &= ~IEEE80211_OFFLOAD_DECAP_ENABLED;
  	}
@@ -9881,7 +9937,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  }
  
  void ath12k_mac_op_update_vif_offload(struct ieee80211_hw *hw,
-@@ -10268,7 +12284,10 @@
+@@ -10268,7 +12347,10 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -9892,7 +9948,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		links = vif->valid_links;
  		for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
  			arvif = wiphy_dereference(hw->wiphy, ahvif->link[link_id]);
-@@ -10276,9 +12295,11 @@
+@@ -10276,9 +12358,11 @@
  				continue;
  
  			ath12k_mac_update_vif_offload(arvif);
@@ -9905,7 +9961,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	}
  
  	ath12k_mac_update_vif_offload(&ahvif->deflink);
-@@ -10514,6 +12535,9 @@
+@@ -10514,6 +12598,9 @@
  
  	ar->num_created_vdevs++;
  	arvif->is_created = true;
@@ -9915,7 +9971,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	ath12k_dbg(ab, ATH12K_DBG_MAC, "vdev %pM created, vdev_id %d\n",
  		   vif->addr, arvif->vdev_id);
  	ar->allocated_vdev_map |= 1LL << arvif->vdev_id;
-@@ -10747,9 +12771,12 @@
+@@ -10747,9 +12834,12 @@
  	if (!cache)
  		return;
  
@@ -9931,7 +9987,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		if (ret)
  			ath12k_warn(ab,
  				    "unable to apply tx config parameters to vdev %d\n",
-@@ -10799,20 +12826,24 @@
+@@ -10799,20 +12889,24 @@
  	if (!ar)
  		return NULL;
  
@@ -9969,7 +10025,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		}
  	}
  
-@@ -10899,6 +12930,8 @@
+@@ -10899,6 +12993,8 @@
  	vif->driver_flags |= IEEE80211_VIF_SUPPORTS_UAPSD;
  
  	ath12k_mac_determine_vdev_type(vif, ahvif);
@@ -9978,7 +10034,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	for_each_ar(ah, ar, i) {
  		if (!ath12k_wmi_supports_6ghz_cc_ext(ar))
-@@ -10956,6 +12989,16 @@
+@@ -10956,6 +13052,16 @@
  
  	lockdep_assert_wiphy(ath12k_ar_to_hw(ar)->wiphy);
  
@@ -9995,7 +10051,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	reinit_completion(&ar->vdev_delete_done);
  
  	ret = ath12k_wmi_vdev_delete(ar, arvif->vdev_id);
-@@ -11142,13 +13185,34 @@
+@@ -11142,13 +13248,34 @@
  	if (!ar)
  		return -EINVAL;
  
@@ -10031,7 +10087,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	case IEEE80211_AMPDU_TX_START:
  	case IEEE80211_AMPDU_TX_STOP_CONT:
  	case IEEE80211_AMPDU_TX_STOP_FLUSH:
-@@ -11335,11 +13399,13 @@
+@@ -11335,11 +13462,13 @@
  
  	ml_arg->enabled = true;
  
@@ -10049,7 +10105,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	ml_arg->assoc_link = arvif->is_sta_assoc_link;
  
-@@ -11367,7 +13433,9 @@
+@@ -11367,7 +13496,9 @@
  			continue;
  
  		partner_info->vdev_id = arvif_p->vdev_id;
@@ -10060,7 +10116,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		partner_info->ieee_link_id = arvif_p->link_id;
  		ether_addr_copy(partner_info->addr, link_conf->addr);
  		ml_arg->num_partner_links++;
-@@ -11438,12 +13506,15 @@
+@@ -11438,12 +13569,15 @@
  		arg.ssid_len = ahvif->u.ap.ssid_len;
  		arg.hidden_ssid = ahvif->u.ap.hidden_ssid;
  
@@ -10080,7 +10136,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  		spin_lock_bh(&ab->base_lock);
  		arg.regdomain = ar->ab->dfs_region;
-@@ -11452,8 +13523,14 @@
+@@ -11452,8 +13586,14 @@
  		/* TODO: Notify if secondary 80Mhz also needs radar detection */
  	}
  
@@ -10096,7 +10152,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	if (!restart)
  		ath12k_mac_mlo_get_vdev_args(arvif, &arg.ml);
  
-@@ -11462,12 +13539,17 @@
+@@ -11462,12 +13602,17 @@
  		   arg.vdev_id, arg.freq,
  		   ath12k_mac_phymode_str(arg.mode), arg.punct_bitmap);
  
@@ -10114,7 +10170,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	ret = ath12k_mac_vdev_setup_sync(ar);
  	if (ret) {
-@@ -11485,7 +13567,13 @@
+@@ -11485,7 +13630,13 @@
  						   &arvif->reg_tpc_info);
  	}
  
@@ -10129,7 +10185,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	ath12k_dbg(ab, ATH12K_DBG_MAC,  "vdev %pM started, vdev_id %d\n",
  		   ahvif->vif->addr, arvif->vdev_id);
  
-@@ -11495,14 +13583,19 @@
+@@ -11495,14 +13646,19 @@
  	 * during CAC.
  	 */
  	/* TODO: Set the flag for other interface types as required */
@@ -10150,7 +10206,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	}
  
  	ret = ath12k_mac_set_txbf_conf(arvif);
-@@ -11510,6 +13603,12 @@
+@@ -11510,6 +13666,12 @@
  		ath12k_warn(ab, "failed to set txbf conf for vdev %d: %d\n",
  			    arvif->vdev_id, ret);
  
@@ -10163,7 +10219,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	return 0;
  }
  
-@@ -13556,15 +15655,18 @@
+@@ -13556,15 +15718,18 @@
  }
  EXPORT_SYMBOL(ath12k_mac_op_set_bitrate_mask);
  
@@ -10182,7 +10238,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	int recovery_count, i;
  
  	lockdep_assert_wiphy(hw->wiphy);
-@@ -13582,6 +15684,9 @@
+@@ -13582,6 +15747,9 @@
  
  	for_each_ar(ah, ar, i) {
  		ab = ar->ab;
@@ -10192,7 +10248,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  		ath12k_warn(ar->ab, "pdev %d successfully recovered\n",
  			    ar->pdev->pdev_id);
-@@ -13627,6 +15732,10 @@
+@@ -13627,6 +15795,10 @@
  			 * side, hence PN number mismatch will not happen.
  			 */
  			if (arvif->is_up &&
@@ -10203,7 +10259,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  			    ahvif->vdev_type == WMI_VDEV_TYPE_STA &&
  			    ahvif->vdev_subtype == WMI_VDEV_SUBTYPE_NONE) {
  				ieee80211_hw_restart_disconnect(ahvif->vif);
-@@ -13636,6 +15745,17 @@
+@@ -13636,6 +15808,17 @@
  			}
  		}
  	}
@@ -10221,7 +10277,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  }
  EXPORT_SYMBOL(ath12k_mac_op_reconfig_complete);
  
-@@ -13768,13 +15888,56 @@
+@@ -13768,13 +15951,56 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -10279,7 +10335,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	db2dbm = test_bit(WMI_TLV_SERVICE_HW_DB2DBM_CONVERSION_SUPPORT,
  			  ar->ab->wmi_ab.svc_map);
-@@ -13816,6 +15979,11 @@
+@@ -13816,6 +16042,11 @@
  		ath12k_fw_stats_reset(ar);
  	}
  
@@ -10291,7 +10347,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	params.stats_id = WMI_REQUEST_RSSI_PER_CHAIN_STAT;
  	if (!(sinfo->filled & BIT_ULL(NL80211_STA_INFO_CHAIN_SIGNAL)) &&
  	    ahsta->ahvif->vdev_type == WMI_VDEV_TYPE_STA &&
-@@ -13833,12 +16001,20 @@
+@@ -13833,12 +16064,20 @@
  		sinfo->filled |= BIT_ULL(NL80211_STA_INFO_SIGNAL);
  	}
  
@@ -10318,7 +10374,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	spin_lock_bh(&dp->dp_lock);
  	peer = ath12k_dp_link_peer_find_by_addr(dp, arsta->addr);
-@@ -13915,12 +16091,24 @@
+@@ -13915,12 +16154,24 @@
  		link_sinfo->filled |= BIT_ULL(NL80211_STA_INFO_TX_BITRATE);
  	}
  
@@ -10348,7 +10404,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	link_sinfo->tx_retries = peer->tx_retry_count;
  	link_sinfo->tx_failed = peer->tx_retry_failed;
-@@ -14633,7 +16821,7 @@
+@@ -14633,7 +16884,7 @@
  			comb = combinations + 1;
  			memcpy(comb, combinations, sizeof(*comb));
  			comb->num_different_channels = 2;
@@ -10357,7 +10413,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		}
  
  		goto out;
-@@ -14743,7 +16931,9 @@
+@@ -14743,7 +16994,9 @@
  		.extended_capabilities_len =
  				sizeof(ath12k_if_types_ext_capa_ap),
  		.eml_capabilities = 0,
@@ -10368,7 +10424,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	},
  };
  
-@@ -14924,7 +17114,9 @@
+@@ -14924,7 +17177,9 @@
  	ieee80211_hw_set(hw, REPORTS_LOW_ACK);
  	ieee80211_hw_set(hw, NO_VIRTUAL_MONITOR);
  
@@ -10379,7 +10435,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		ieee80211_hw_set(hw, SUPPORTS_TX_ENCAP_OFFLOAD);
  		ieee80211_hw_set(hw, SUPPORTS_RX_DECAP_OFFLOAD);
  	}
-@@ -14970,8 +17162,20 @@
+@@ -14970,8 +17225,20 @@
  	 * WMI_SERVICE_READY_EXT2_EVENT if single_chip_mlo_supp is set.
  	 */
  	if (ab->ag->mlo_capable) {
@@ -10402,7 +10458,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  		wiphy->flags |= WIPHY_FLAG_SUPPORTS_MLO;
  
  		ieee80211_hw_set(hw, MLO_MCAST_MULTI_LINK_TX);
-@@ -14981,6 +17185,8 @@
+@@ -14981,6 +17248,8 @@
  	wiphy->tx_queue_len = ATH12K_QUEUE_LEN;
  	hw->offchannel_tx_hw_queue = ATH12K_HW_MAX_QUEUES - 1;
  	hw->max_rx_aggregation_subframes = IEEE80211_MAX_AMPDU_BUF_EHT;
@@ -10411,7 +10467,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  	hw->vif_data_size = sizeof(struct ath12k_vif);
  	hw->sta_data_size = sizeof(struct ath12k_sta);
-@@ -14989,6 +17195,8 @@
+@@ -14989,6 +17258,8 @@
  	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_CQM_RSSI_LIST);
  	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_STA_TX_PWR);
  	wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_ACK_SIGNAL_SUPPORT);
@@ -10420,7 +10476,7 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  	if (test_bit(WMI_TLV_SERVICE_BSS_COLOR_OFFLOAD,
  		     ab->wmi_ab.svc_map)) {
  		wiphy_ext_feature_set(wiphy, NL80211_EXT_FEATURE_BSS_COLOR);
-@@ -15417,6 +17625,19 @@
+@@ -15417,6 +17688,19 @@
  
  		ag->hw_links[ar->hw_link_id].device_id = ab->device_id;
  		ag->hw_links[ar->hw_link_id].pdev_idx = pdev_idx;
@@ -10440,7 +10496,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mac.c b/drivers/net/wireless/ath/ath
  
  		ath12k_mac_setup(ar);
  		ath12k_dp_pdev_pre_alloc(ar);
-diff -uNr a/drivers/net/wireless/ath/ath12k/mhi.c b/drivers/net/wireless/ath/ath12k/mhi.c
 --- a/drivers/net/wireless/ath/ath12k/mhi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/mhi.c	2026-12-30 00:17:28.718084673 +0800
 @@ -149,6 +149,15 @@
@@ -10471,7 +10526,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/mhi.c b/drivers/net/wireless/ath/ath
  	mhi_ctrl->sbl_size = SZ_512K;
  	mhi_ctrl->seg_len = SZ_512K;
  	mhi_ctrl->fbc_download = true;
-diff -uNr a/drivers/net/wireless/ath/ath12k/pci.c b/drivers/net/wireless/ath/ath12k/pci.c
 --- a/drivers/net/wireless/ath/ath12k/pci.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/pci.c	2026-12-30 00:17:28.718084673 +0800
 @@ -20,7 +20,8 @@
@@ -10641,7 +10695,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/pci.c b/drivers/net/wireless/ath/ath
  }
  
  static __maybe_unused int ath12k_pci_pm_resume_early(struct device *dev)
-diff -uNr a/drivers/net/wireless/ath/ath12k/pci.h b/drivers/net/wireless/ath/ath12k/pci.h
 --- a/drivers/net/wireless/ath/ath12k/pci.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/pci.h	2026-12-30 00:17:28.718084673 +0800
 @@ -93,6 +93,7 @@
@@ -10652,7 +10705,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/pci.h b/drivers/net/wireless/ath/ath
  };
  
  struct ath12k_pci_ops {
-diff -uNr a/drivers/net/wireless/ath/ath12k/peer.c b/drivers/net/wireless/ath/ath12k/peer.c
 --- a/drivers/net/wireless/ath/ath12k/peer.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/peer.c	2027-01-02 03:25:25.611912524 +0800
 @@ -75,7 +75,7 @@
@@ -10944,7 +10996,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/peer.c b/drivers/net/wireless/ath/at
  		if (ret) {
  			err_ret = ret;
  			continue;
-diff -uNr a/drivers/net/wireless/ath/ath12k/peer.h b/drivers/net/wireless/ath/ath12k/peer.h
 --- a/drivers/net/wireless/ath/ath12k/peer.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/peer.h	2027-01-01 04:28:21.655150978 +0800
 @@ -37,4 +37,7 @@
@@ -10955,7 +11006,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/peer.h b/drivers/net/wireless/ath/at
 +void ath12k_u60_reo_hold_begin(struct ath12k_dp *dp);
 +void ath12k_u60_reo_hold_end(struct ath12k_dp *dp, int ret);
  #endif /* _PEER_H_ */
-diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.c b/drivers/net/wireless/ath/ath12k/qmi.c
 --- a/drivers/net/wireless/ath/ath12k/qmi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/qmi.c	2026-12-30 00:17:28.718084673 +0800
 @@ -64,6 +64,31 @@
@@ -11022,7 +11072,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.c b/drivers/net/wireless/ath/ath
  		ab->single_chip_mlo_support = true;
  
  	if (!resp.num_phy_valid) {
-diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.h b/drivers/net/wireless/ath/ath12k/qmi.h
 --- a/drivers/net/wireless/ath/ath12k/qmi.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/qmi.h	2026-12-30 00:17:28.718084673 +0800
 @@ -155,7 +155,8 @@
@@ -11035,7 +11084,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/qmi.h b/drivers/net/wireless/ath/ath
  #define QMI_WLANFW_HOST_CAP_REQ_V01			0x0034
  #define QMI_WLFW_MAX_NUM_GPIO_V01			32
  #define QMI_WLANFW_MAX_PLATFORM_NAME_LEN_V01		64
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c	2026-12-30 00:17:28.719084680 +0800
 @@ -2722,6 +2722,8 @@
@@ -11047,7 +11095,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_mon.c b/drivers/net/wireles
  				dma_unmap_single(ar->ab->dev, rxcb->paddr,
  						 msdu->len +
  						 skb_tailroom(msdu),
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c	2027-01-02 03:25:25.610912519 +0800
 @@ -101,8 +101,19 @@
@@ -11210,7 +11257,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_rx.c b/drivers/net/wireless
  			dev_kfree_skb_any(msdu);
  			continue;
  		}
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c	2026-12-30 16:43:51.617995506 +0800
 @@ -9,6 +9,8 @@
@@ -11545,7 +11591,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.c b/drivers/net/wireless
  
  	bank_config |= u32_encode_bits(0, HAL_TX_BANK_CONFIG_DSCP_TIP_MAP_ID);
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h
 --- a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h	2026-12-30 00:17:28.719084680 +0800
 @@ -13,4 +13,7 @@
@@ -11556,7 +11601,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/dp_tx.h b/drivers/net/wireless
 +DECLARE_PER_CPU(bool, u60_ath12k_tx_batch); /* U60_ATH12K_TX_BATCH_PERCPU_DECL */
 +
  #endif
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal.c b/drivers/net/wireless/ath/ath12k/wifi7/hal.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/hal.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/hal.c	2026-12-30 00:17:28.720084686 +0800
 @@ -692,10 +692,9 @@
@@ -11573,7 +11617,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal.c b/drivers/net/wireless/a
  
  	ath12k_hif_write32(ab, wbm_base + HAL_WBM_SW_COOKIE_CONVERT_CFG, val);
  }
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c	2026-12-30 00:17:28.720084686 +0800
 @@ -726,8 +726,9 @@
@@ -11587,7 +11630,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hal_wcn7850.c b/drivers/net/wi
  	s->mac_type = ATH12K_HAL_SRNG_PMAC;
  
  	s = &hal->srng_config[HAL_RXDMA_DST];
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hw.c b/drivers/net/wireless/ath/ath12k/wifi7/hw.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/hw.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/hw.c	2027-01-01 13:11:17.378870472 +0800
 @@ -7,6 +7,7 @@
@@ -11768,7 +11810,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/hw.c b/drivers/net/wireless/at
  	.start                          = ath12k_mac_op_start,
  	.stop                           = ath12k_mac_op_stop,
  	.reconfig_complete              = ath12k_mac_op_reconfig_complete,
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c b/drivers/net/wireless/ath/ath12k/wifi7/mhi.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/mhi.c	2026-12-30 00:17:28.720084686 +0800
 @@ -70,11 +70,12 @@
@@ -11794,7 +11835,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/mhi.c b/drivers/net/wireless/a
  		.event_ring = 1,
  		.dir = DMA_FROM_DEVICE,
  		.ee_mask = 0x4,
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/pci.c b/drivers/net/wireless/ath/ath12k/wifi7/pci.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/pci.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/pci.c	2026-12-30 00:17:28.720084686 +0800
 @@ -58,10 +58,14 @@
@@ -11822,7 +11862,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/pci.c b/drivers/net/wireless/a
  	mhi_device_put(ab_pci->mhi_ctrl->mhi_dev);
  }
  
-diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c b/drivers/net/wireless/ath/ath12k/wifi7/wmi.c
 --- a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wifi7/wmi.c	2026-12-30 00:17:28.720084686 +0800
 @@ -61,9 +61,10 @@
@@ -11861,7 +11900,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wifi7/wmi.c b/drivers/net/wireless/a
  	config->num_multicast_filter_entries = 0x20;
  	config->num_wow_filters = 0x16;
  	config->num_keep_alive_pattern = 0;
-diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.c b/drivers/net/wireless/ath/ath12k/wmi.c
 --- a/drivers/net/wireless/ath/ath12k/wmi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wmi.c	2027-01-01 13:33:04.998814789 +0800
 @@ -14,6 +14,7 @@
@@ -12559,7 +12597,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.c b/drivers/net/wireless/ath/ath
  	case WMI_OFFLOAD_BCN_TX_STATUS_EVENTID:
  		ath12k_bcn_tx_status_event(ab, skb);
  		break;
-diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.h b/drivers/net/wireless/ath/ath12k/wmi.h
 --- a/drivers/net/wireless/ath/ath12k/wmi.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/net/wireless/ath/ath12k/wmi.h	2026-12-30 15:01:27.244843330 +0800
 @@ -171,6 +171,8 @@
@@ -12702,7 +12739,6 @@ diff -uNr a/drivers/net/wireless/ath/ath12k/wmi.h b/drivers/net/wireless/ath/ath
  
  int ath12k_wmi_send_tpc_stats_request(struct ath12k *ar,
  				      enum wmi_halphy_ctrl_path_stats_id tpc_stats_type);
-diff -uNr a/drivers/pci/controller/dwc/pcie-designware-host.c b/drivers/pci/controller/dwc/pcie-designware-host.c
 --- a/drivers/pci/controller/dwc/pcie-designware-host.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/pci/controller/dwc/pcie-designware-host.c	2026-12-30 14:59:45.440354240 +0800
 @@ -9,6 +9,9 @@
@@ -12790,7 +12826,6 @@ diff -uNr a/drivers/pci/controller/dwc/pcie-designware-host.c b/drivers/pci/cont
  	ret = dw_pcie_start_link(pci);
  	if (ret)
  		goto err_deinit;
-diff -uNr a/drivers/pci/controller/dwc/pcie-designware.h b/drivers/pci/controller/dwc/pcie-designware.h
 --- a/drivers/pci/controller/dwc/pcie-designware.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/pci/controller/dwc/pcie-designware.h	2026-12-24 16:13:33.641477527 +0800
 @@ -472,6 +472,7 @@
@@ -12808,7 +12843,6 @@ diff -uNr a/drivers/pci/controller/dwc/pcie-designware.h b/drivers/pci/controlle
 +
 +bool qcom_pcie_u60_get_ep_off(void);
 +int qcom_pcie_u60_set_ep_off(bool off);
-diff -uNr a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
 --- a/drivers/pci/controller/dwc/pcie-qcom.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/pci/controller/dwc/pcie-qcom.c	2026-12-30 14:59:45.441354245 +0800
 @@ -29,6 +29,7 @@
@@ -13234,7 +13268,6 @@ diff -uNr a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/
  	{ .compatible = "qcom,pcie-sm8150", .data = &cfg_1_9_0 },
  	{ .compatible = "qcom,pcie-sm8250", .data = &cfg_1_9_0 },
  	{ .compatible = "qcom,pcie-sm8350", .data = &cfg_1_9_0 },
-diff -uNr a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
 --- a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c	2026-12-30 23:46:15.220330494 +0800
 @@ -4,6 +4,7 @@
@@ -13380,7 +13413,6 @@ diff -uNr a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c b/drivers/phy/qualcom
  	eusb2_repeater_exit(rptr->phy);
  }
  
-diff -uNr a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c b/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c
 --- a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c	2026-12-16 20:28:07.883493681 +0800
 @@ -5057,6 +5057,207 @@
@@ -13601,7 +13633,6 @@ diff -uNr a/drivers/phy/qualcomm/phy-qcom-qmp-pcie.c b/drivers/phy/qualcomm/phy-
  		.compatible = "qcom,sm8150-qmp-gen3x1-pcie-phy",
  		.data = &sm8250_qmp_gen3x1_pciephy_cfg,
  	}, {
-diff -uNr a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
 --- a/drivers/pmdomain/qcom/rpmhpd.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/pmdomain/qcom/rpmhpd.c	2026-12-24 17:02:05.625496233 +0800
 @@ -51,6 +51,8 @@
@@ -13699,7 +13730,6 @@ diff -uNr a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
  static struct platform_driver rpmhpd_driver = {
  	.driver = {
  		.name = "qcom-rpmhpd",
-diff -uNr a/drivers/power/reset/nvmem-reboot-mode.c b/drivers/power/reset/nvmem-reboot-mode.c
 --- a/drivers/power/reset/nvmem-reboot-mode.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/power/reset/nvmem-reboot-mode.c	2026-12-18 12:18:11.195333260 +0800
 @@ -61,8 +61,16 @@
@@ -13720,7 +13750,6 @@ diff -uNr a/drivers/power/reset/nvmem-reboot-mode.c b/drivers/power/reset/nvmem-
  
  	return ret;
  }
-diff -uNr a/drivers/power/reset/reboot-mode.c b/drivers/power/reset/reboot-mode.c
 --- a/drivers/power/reset/reboot-mode.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/power/reset/reboot-mode.c	2026-12-26 16:50:44.392605560 +0800
 @@ -108,6 +108,9 @@
@@ -13733,7 +13762,6 @@ diff -uNr a/drivers/power/reset/reboot-mode.c b/drivers/power/reset/reboot-mode.
  	magic = get_reboot_mode_magic(reboot, cmd);
  	if (magic)
  		reboot->write(reboot, magic);
-diff -uNr a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
 --- a/drivers/power/supply/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/power/supply/Makefile	2026-12-16 21:48:05.435194069 +0800
 @@ -135,3 +135,4 @@
@@ -13741,7 +13769,6 @@ diff -uNr a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
  obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
  obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
 +obj-y += mu5250_power.o
-diff -uNr a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
 --- a/drivers/remoteproc/qcom_q6v5_pas.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/remoteproc/qcom_q6v5_pas.c	2027-01-02 15:45:47.830922927 +0800
 @@ -111,6 +111,7 @@
@@ -14054,7 +14081,6 @@ diff -uNr a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pa
  	{ .compatible = "qcom,shikra-cdsp-pas", .data = &shikra_cdsp_resource },
  	{ .compatible = "qcom,shikra-lpaicp-pas", .data = &shikra_lpaicp_resource },
  	{ .compatible = "qcom,shikra-mpss-pas", .data = &shikra_mpss_resource },
-diff -uNr a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
 --- a/drivers/soc/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/soc/qcom/Makefile	2026-12-16 22:39:41.762494644 +0800
 @@ -41,3 +41,5 @@
@@ -14063,7 +14089,6 @@ diff -uNr a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
  obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o
 +obj-y += mu5250_glink_pkt.o
 +obj-y += mu5250_audio_bridge.o
-diff -uNr a/drivers/soc/qcom/llcc-qcom.c b/drivers/soc/qcom/llcc-qcom.c
 --- a/drivers/soc/qcom/llcc-qcom.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/soc/qcom/llcc-qcom.c	2026-12-29 17:42:12.547707132 +0800
 @@ -3145,6 +3145,51 @@
@@ -14156,7 +14181,6 @@ diff -uNr a/drivers/soc/qcom/llcc-qcom.c b/drivers/soc/qcom/llcc-qcom.c
  	{ .compatible = "qcom,shikra-llcc", .data = &shikra_cfgs },
  	{ .compatible = "qcom,sm6350-llcc", .data = &sm6350_cfgs },
  	{ .compatible = "qcom,sm7150-llcc", .data = &sm7150_cfgs },
-diff -uNr a/drivers/soc/qcom/pmic_glink.c b/drivers/soc/qcom/pmic_glink.c
 --- a/drivers/soc/qcom/pmic_glink.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/soc/qcom/pmic_glink.c	2026-12-16 21:48:05.434194066 +0800
 @@ -254,7 +254,9 @@
@@ -14179,7 +14203,6 @@ diff -uNr a/drivers/soc/qcom/pmic_glink.c b/drivers/soc/qcom/pmic_glink.c
  	{ .compatible = "qcom,glymur-pmic-glink", .data = &pmic_glink_soccp_data },
  	{ .compatible = "qcom,kaanapali-pmic-glink", .data = &pmic_glink_soccp_data },
  	{ .compatible = "qcom,pmic-glink", .data = &pmic_glink_adsp_data },
-diff -uNr a/drivers/soc/qcom/qmi_interface.c b/drivers/soc/qcom/qmi_interface.c
 --- a/drivers/soc/qcom/qmi_interface.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/soc/qcom/qmi_interface.c	2026-12-16 19:19:50.445282928 +0800
 @@ -404,8 +404,15 @@
@@ -14199,7 +14222,6 @@ diff -uNr a/drivers/soc/qcom/qmi_interface.c b/drivers/soc/qcom/qmi_interface.c
  
  	dest = kzalloc(handler->decoded_size, GFP_KERNEL);
  	if (!dest)
-diff -uNr a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
 --- a/drivers/soc/qcom/smp2p.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/soc/qcom/smp2p.c	2027-01-02 14:59:45.301389832 +0800
 @@ -734,7 +734,11 @@
@@ -14215,7 +14237,6 @@ diff -uNr a/drivers/soc/qcom/smp2p.c b/drivers/soc/qcom/smp2p.c
  
  	ret = dev_pm_set_wake_irq(&pdev->dev, irq);
  	if (ret)
-diff -uNr a/drivers/thermal/qcom/Makefile b/drivers/thermal/qcom/Makefile
 --- a/drivers/thermal/qcom/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/thermal/qcom/Makefile	2026-12-17 18:36:15.922367339 +0800
 @@ -8,3 +8,4 @@
@@ -14223,7 +14244,6 @@ diff -uNr a/drivers/thermal/qcom/Makefile b/drivers/thermal/qcom/Makefile
  obj-$(CONFIG_QCOM_SPMI_TEMP_ALARM)	+= qcom-spmi-temp-alarm.o
  obj-$(CONFIG_QCOM_LMH)		+= lmh.o
 +obj-y += mu5250_qmi_thermal.o
-diff -uNr a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
 --- a/drivers/usb/dwc3/core.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/dwc3/core.c	2026-12-30 23:46:15.224330518 +0800
 @@ -36,6 +36,7 @@
@@ -14282,7 +14302,6 @@ diff -uNr a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
  		dwc3_core_exit(dwc);
  		break;
  	case DWC3_GCTL_PRTCAP_HOST:
-diff -uNr a/drivers/usb/dwc3/core.h b/drivers/usb/dwc3/core.h
 --- a/drivers/usb/dwc3/core.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/dwc3/core.h	2026-12-26 02:30:48.803060383 +0800
 @@ -802,6 +802,9 @@
@@ -14305,7 +14324,6 @@ diff -uNr a/drivers/usb/dwc3/core.h b/drivers/usb/dwc3/core.h
  	struct dwc3_ep		*eps[DWC3_ENDPOINTS_NUM];
  
  	struct usb_gadget	*gadget;
-diff -uNr a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
 --- a/drivers/usb/dwc3/dwc3-qcom.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/dwc3/dwc3-qcom.c	2026-12-30 23:47:42.989870240 +0800
 @@ -19,6 +19,7 @@
@@ -14859,7 +14877,6 @@ diff -uNr a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
  	.driver		= {
  		.name	= "dwc3-qcom",
  		.pm	= pm_ptr(&dwc3_qcom_dev_pm_ops),
-diff -uNr a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
 --- a/drivers/usb/dwc3/gadget.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/dwc3/gadget.c	2026-12-30 23:47:42.988870233 +0800
 @@ -21,6 +21,7 @@
@@ -15353,7 +15370,6 @@ diff -uNr a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
 +	spin_unlock_irqrestore(&dwc->lock, flags);
 +}
 +EXPORT_SYMBOL_GPL(dwc3_u60_gsi_stop_transfers_atomic);
-diff -uNr a/drivers/usb/gadget/function/f_ecm.c b/drivers/usb/gadget/function/f_ecm.c
 --- a/drivers/usb/gadget/function/f_ecm.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/gadget/function/f_ecm.c	2026-12-26 15:52:06.760449318 +0800
 @@ -20,8 +20,16 @@
@@ -15459,7 +15475,6 @@ diff -uNr a/drivers/usb/gadget/function/f_ecm.c b/drivers/usb/gadget/function/f_
  	config_group_init_type_name(&opts->func_inst.group, "", &ecm_func_type);
  
  	return &opts->func_inst;
-diff -uNr a/drivers/usb/gadget/function/f_rndis.c b/drivers/usb/gadget/function/f_rndis.c
 --- a/drivers/usb/gadget/function/f_rndis.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/gadget/function/f_rndis.c	2026-12-26 15:52:06.761449325 +0800
 @@ -26,8 +26,11 @@
@@ -15595,7 +15610,6 @@ diff -uNr a/drivers/usb/gadget/function/f_rndis.c b/drivers/usb/gadget/function/
  	NULL,
  };
  
-diff -uNr a/drivers/usb/gadget/function/rndis.c b/drivers/usb/gadget/function/rndis.c
 --- a/drivers/usb/gadget/function/rndis.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/gadget/function/rndis.c	2026-12-26 02:31:51.829337510 +0800
 @@ -37,6 +37,7 @@
@@ -15643,7 +15657,6 @@ diff -uNr a/drivers/usb/gadget/function/rndis.c b/drivers/usb/gadget/function/rn
  	resp->AFListOffset = cpu_to_le32(0);
  	resp->AFListSize = cpu_to_le32(0);
  
-diff -uNr a/drivers/usb/gadget/function/u_ether.c b/drivers/usb/gadget/function/u_ether.c
 --- a/drivers/usb/gadget/function/u_ether.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/gadget/function/u_ether.c	2026-12-26 02:31:51.829337510 +0800
 @@ -22,6 +22,7 @@
@@ -15729,7 +15742,6 @@ diff -uNr a/drivers/usb/gadget/function/u_ether.c b/drivers/usb/gadget/function/
  	/* finish forgetting about this USB link episode */
  	dev->header_len = 0;
  	dev->unwrap = NULL;
-diff -uNr a/drivers/usb/gadget/function/u_ether.h b/drivers/usb/gadget/function/u_ether.h
 --- a/drivers/usb/gadget/function/u_ether.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/gadget/function/u_ether.h	2026-12-26 02:31:51.828337505 +0800
 @@ -80,6 +80,7 @@
@@ -15740,7 +15752,6 @@ diff -uNr a/drivers/usb/gadget/function/u_ether.h b/drivers/usb/gadget/function/
  };
  
  #define	DEFAULT_FILTER	(USB_CDC_PACKET_TYPE_BROADCAST \
-diff -uNr a/drivers/usb/typec/ucsi/ucsi.c b/drivers/usb/typec/ucsi/ucsi.c
 --- a/drivers/usb/typec/ucsi/ucsi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/typec/ucsi/ucsi.c	2026-12-30 23:46:15.221330500 +0800
 @@ -37,6 +37,24 @@
@@ -15830,7 +15841,6 @@ diff -uNr a/drivers/usb/typec/ucsi/ucsi.c b/drivers/usb/typec/ucsi/ucsi.c
  	}
  
  	if (con->partner && UCSI_CONSTAT(con, PWR_OPMODE) == UCSI_CONSTAT_PWR_OPMODE_PD) {
-diff -uNr a/drivers/usb/typec/ucsi/ucsi_glink.c b/drivers/usb/typec/ucsi/ucsi_glink.c
 --- a/drivers/usb/typec/ucsi/ucsi_glink.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/usb/typec/ucsi/ucsi_glink.c	2026-12-17 18:36:15.986367586 +0800
 @@ -7,6 +7,7 @@
@@ -15905,7 +15915,6 @@ diff -uNr a/drivers/usb/typec/ucsi/ucsi_glink.c b/drivers/usb/typec/ucsi/ucsi_gl
  
  	ucsi_set_drvdata(ucsi->ucsi, ucsi);
  
-diff -uNr a/drivers/watchdog/Makefile b/drivers/watchdog/Makefile
 --- a/drivers/watchdog/Makefile	2026-12-14 18:18:42.000000000 +0800
 +++ b/drivers/watchdog/Makefile	2026-12-16 15:40:30.022543963 +0800
 @@ -244,3 +244,4 @@
@@ -15913,7 +15922,6 @@ diff -uNr a/drivers/watchdog/Makefile b/drivers/watchdog/Makefile
  obj-$(CONFIG_STPMIC1_WATCHDOG) += stpmic1_wdt.o
  obj-$(CONFIG_SL28CPLD_WATCHDOG) += sl28cpld_wdt.o
 +obj-y += qcom_gunyah_failsafe.o
-diff -uNr a/include/linux/skbuff.h b/include/linux/skbuff.h
 --- a/include/linux/skbuff.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/include/linux/skbuff.h	2026-12-17 21:49:23.268961855 +0800
 @@ -1023,6 +1023,7 @@
@@ -15924,7 +15932,6 @@ diff -uNr a/include/linux/skbuff.h b/include/linux/skbuff.h
  #endif
  #ifdef CONFIG_SKB_DECRYPTED
  	__u8			decrypted:1;
-diff -uNr a/include/net/mac80211.h b/include/net/mac80211.h
 --- a/include/net/mac80211.h	2026-12-14 18:18:42.000000000 +0800
 +++ b/include/net/mac80211.h	2026-12-30 14:59:45.444354258 +0800
 @@ -8231,4 +8231,12 @@
@@ -15940,7 +15947,6 @@ diff -uNr a/include/net/mac80211.h b/include/net/mac80211.h
 +				     u64 *rx_res_rej, u64 *rx_req,
 +				     u64 *rx_teardown);
  #endif /* MAC80211_H */
-diff -uNr a/net/core/dev.c b/net/core/dev.c
 --- a/net/core/dev.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/core/dev.c	2026-12-17 21:49:23.272961832 +0800
 @@ -4913,7 +4913,8 @@
@@ -15964,7 +15970,6 @@ diff -uNr a/net/core/dev.c b/net/core/dev.c
  	skb_reset_redirect(skb);
  skip_classify:
  	if (pfmemalloc && !skb_pfmemalloc_protocol(skb)) {
-diff -uNr a/net/ipv4/tcp_input.c b/net/ipv4/tcp_input.c
 --- a/net/ipv4/tcp_input.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/ipv4/tcp_input.c	2026-12-31 08:23:36.177488770 +0800
 @@ -83,6 +83,10 @@
@@ -16062,7 +16067,6 @@ diff -uNr a/net/ipv4/tcp_input.c b/net/ipv4/tcp_input.c
  	/* Initialize congestion control unless BPF initialized it already: */
  	if (!icsk->icsk_ca_initialized)
  		tcp_init_congestion_control(sk);
-diff -uNr a/net/mac80211/agg-rx.c b/net/mac80211/agg-rx.c
 --- a/net/mac80211/agg-rx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/agg-rx.c	2026-12-30 16:31:23.727431802 +0800
 @@ -199,7 +199,8 @@
@@ -16075,7 +16079,6 @@ diff -uNr a/net/mac80211/agg-rx.c b/net/mac80211/agg-rx.c
  		return 0;
  
  	if (elem_len <= 0)
-diff -uNr a/net/mac80211/agg-tx.c b/net/mac80211/agg-tx.c
 --- a/net/mac80211/agg-tx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/agg-tx.c	2026-12-30 16:31:23.727431802 +0800
 @@ -95,7 +95,8 @@
@@ -16098,7 +16101,6 @@ diff -uNr a/net/mac80211/agg-tx.c b/net/mac80211/agg-tx.c
  	buf_size = min(buf_size, local->hw.max_tx_aggregation_subframes);
  
  	txq = sta->sta.txq[tid];
-diff -uNr a/net/mac80211/airtime.c b/net/mac80211/airtime.c
 --- a/net/mac80211/airtime.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/airtime.c	2026-12-28 18:11:11.620246188 +0800
 @@ -807,7 +807,8 @@
@@ -16162,7 +16164,6 @@ diff -uNr a/net/mac80211/airtime.c b/net/mac80211/airtime.c
  
  	rateidx = basic_rates ? ffs(basic_rates) - 1 : 0;
  	rate = sband->bitrates[rateidx].bitrate;
-diff -uNr a/net/mac80211/ap.c b/net/mac80211/ap.c
 --- a/net/mac80211/ap.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/ap.c	2026-12-30 15:00:56.274678522 +0800
 @@ -9,6 +9,210 @@
@@ -16393,7 +16394,6 @@ diff -uNr a/net/mac80211/ap.c b/net/mac80211/ap.c
  		}
  		break;
  	case WLAN_CATEGORY_PROTECTED_UHR:
-diff -uNr a/net/mac80211/cfg.c b/net/mac80211/cfg.c
 --- a/net/mac80211/cfg.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/cfg.c	2026-12-28 03:49:14.472385236 +0800
 @@ -2291,7 +2291,10 @@
@@ -16445,7 +16445,6 @@ diff -uNr a/net/mac80211/cfg.c b/net/mac80211/cfg.c
  
  	ret = ieee80211_sta_allocate_link(sta, params->link_id);
  	if (ret)
-diff -uNr a/net/mac80211/main.c b/net/mac80211/main.c
 --- a/net/mac80211/main.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/main.c	2026-12-30 16:43:51.580995295 +0800
 @@ -987,17 +987,18 @@
@@ -16482,7 +16481,6 @@ diff -uNr a/net/mac80211/main.c b/net/mac80211/main.c
  			return false;
  
  		/* mac80211 doesn't support more than one IBSS interface */
-diff -uNr a/net/mac80211/offchannel.c b/net/mac80211/offchannel.c
 --- a/net/mac80211/offchannel.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/offchannel.c	2026-12-28 01:46:16.927682828 +0800
 @@ -868,6 +868,10 @@
@@ -16513,7 +16511,6 @@ diff -uNr a/net/mac80211/offchannel.c b/net/mac80211/offchannel.c
  					link_id = i;
  
  				break;
-diff -uNr a/net/mac80211/rx.c b/net/mac80211/rx.c
 --- a/net/mac80211/rx.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/rx.c	2026-12-30 14:59:45.445354263 +0800
 @@ -3902,23 +3902,27 @@
@@ -16662,7 +16659,6 @@ diff -uNr a/net/mac80211/rx.c b/net/mac80211/rx.c
  	if (cfg80211_rx_mgmt_ext(&rx->sdata->wdev, &info)) {
  		if (rx->sta)
  			rx->link_sta->rx_stats.packets++;
-diff -uNr a/net/mac80211/sta_info.c b/net/mac80211/sta_info.c
 --- a/net/mac80211/sta_info.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/sta_info.c	2026-12-28 02:15:13.602035342 +0800
 @@ -19,6 +19,7 @@
@@ -16777,7 +16773,6 @@ diff -uNr a/net/mac80211/sta_info.c b/net/mac80211/sta_info.c
  }
  
  int ieee80211_sta_allocate_link(struct sta_info *sta, unsigned int link_id)
-diff -uNr a/net/mac80211/status.c b/net/mac80211/status.c
 --- a/net/mac80211/status.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/mac80211/status.c	2026-12-28 18:27:09.429783941 +0800
 @@ -663,6 +663,7 @@
@@ -16840,7 +16835,6 @@ diff -uNr a/net/mac80211/status.c b/net/mac80211/status.c
  		rcu_read_unlock();
  	}
  
-diff -uNr a/net/netfilter/nf_flow_table_ip.c b/net/netfilter/nf_flow_table_ip.c
 --- a/net/netfilter/nf_flow_table_ip.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/netfilter/nf_flow_table_ip.c	2026-12-17 21:49:23.269961849 +0800
 @@ -747,8 +747,21 @@
@@ -16867,7 +16861,6 @@ diff -uNr a/net/netfilter/nf_flow_table_ip.c b/net/netfilter/nf_flow_table_ip.c
  	dev_queue_xmit(skb);
  }
  
-diff -uNr a/net/netfilter/nf_flow_table_path.c b/net/netfilter/nf_flow_table_path.c
 --- a/net/netfilter/nf_flow_table_path.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/netfilter/nf_flow_table_path.c	2026-12-17 20:24:19.164329094 +0800
 @@ -3,6 +3,7 @@
@@ -16890,7 +16883,6 @@ diff -uNr a/net/netfilter/nf_flow_table_path.c b/net/netfilter/nf_flow_table_pat
  	if (!nft_flowtable_find_dev(info->dev, ft))
  		goto err_out;
  
-diff -uNr a/net/qrtr/af_qrtr.c b/net/qrtr/af_qrtr.c
 --- a/net/qrtr/af_qrtr.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/qrtr/af_qrtr.c	2027-01-02 14:59:45.303389844 +0800
 @@ -5,6 +5,7 @@
@@ -17105,7 +17097,6 @@ diff -uNr a/net/qrtr/af_qrtr.c b/net/qrtr/af_qrtr.c
  	mutex_lock(&qrtr_node_lock);
  	list_for_each_entry(node, &qrtr_all_nodes, item) {
  		/* Skip nodes with no assigned node ID yet. */
-diff -uNr a/net/qrtr/mhi.c b/net/qrtr/mhi.c
 --- a/net/qrtr/mhi.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/qrtr/mhi.c	2026-12-19 12:49:31.521456044 +0800
 @@ -4,6 +4,7 @@
@@ -17135,7 +17126,6 @@ diff -uNr a/net/qrtr/mhi.c b/net/qrtr/mhi.c
  		return 0;
  
  	rc = mhi_prepare_for_transfer(mhi_dev);
-diff -uNr a/net/wireless/core.c b/net/wireless/core.c
 --- a/net/wireless/core.c	2026-12-14 18:18:42.000000000 +0800
 +++ b/net/wireless/core.c	2026-12-17 21:00:12.162935469 +0800
 @@ -792,9 +792,10 @@

@@ -190,8 +190,12 @@ MODULE_PARM_DESC(u60_usb_gsi_enable,
 #define U60_WDI3_MAX_UDP_FANOUT_PER_SPORT	2U
 #define U60_WDI3_MAX_UDP_HW_PER_CLIENT		10U
 #define U60_WDI3_MIN_HW_HOLD_JIFFIES		(2 * HZ)
+#define U60_WDI3_QUIC_UDP_IDLE_JIFFIES		(5 * HZ)
+#define U60_WDI3_TCP_IDLE_EVICT_JIFFIES		(8 * HZ)
+#define U60_WDI3_GAME_UDP_IDLE_JIFFIES		(30 * HZ)
 #define U60_WDI3_QMI_DL_BATCH_MS		50U
 #define U60_WDI3_QMI_DL_MIN_INTERVAL_MS		400U
+#define U60_WDI3_QMI_DL_EAGAIN_MAX_RETRIES	16U
 
 /* IPA_HW_v6_0 Filter/Route Stats Base registers (verified in ipahal_reg.c:5745-5756) */
 #define U60_IPA60_STAT_FLT_V4_BASE_REG	0x00000734U
@@ -756,6 +760,7 @@ static struct {
 	struct delayed_work qmi_dl_work;
 	struct delayed_work qmi_ul_retry_work;
 	u32 qmi_ul_retry_left;
+	u32 qmi_dl_eagain_retries;
 	u32 qmi_dl_last_cnt;
 	int qmi_dl_last_rc;
 	u64 qmi_dl_syncs;
@@ -769,6 +774,7 @@ static struct {
 	u64 fanout_skipped;
 	u64 client_cap_skipped;
 	u64 hw_bi_evictions;
+	u64 game_udp_protected;
 	bool ft_indr_registered;
 	u64 tc_ft_replace_calls;
 	u64 tc_ft_destroy_calls;
@@ -3703,6 +3709,7 @@ static void u60_wdi3_qmi_dl_work_fn(struct work_struct *work)
 	    (n == 0 || memcmp(rules, g_wdi3.last_qmi_dl_rules,
 			      n * sizeof(*rules)) == 0)) {
 		u60_wdi3_retire_dl_slots_locked(ipa, 0, rules, n);
+		g_wdi3.qmi_dl_eagain_retries = 0;
 		g_wdi3.qmi_dl_dedup_skips++;
 		mutex_unlock(&g_wdi3.lock);
 		kfree(rules);
@@ -3720,14 +3727,30 @@ static void u60_wdi3_qmi_dl_work_fn(struct work_struct *work)
 	g_wdi3.qmi_dl_last_cnt = n;
 	g_wdi3.qmi_dl_last_rc = rc;
 	g_wdi3.qmi_dl_syncs++;
-	if (rc == 0 && g_wdi3.qmi_dl_gen == snap_gen) {
-		if (n > 0)
-			memcpy(g_wdi3.last_qmi_dl_rules, rules,
-			       n * sizeof(*rules));
-		g_wdi3.last_qmi_dl_cached_cnt = n;
-		g_wdi3.last_qmi_dl_valid = true;
-	} else if (rc != 0) {
+	if (rc == 0) {
+		g_wdi3.qmi_dl_eagain_retries = 0;
+		if (g_wdi3.qmi_dl_gen == snap_gen) {
+			if (n > 0)
+				memcpy(g_wdi3.last_qmi_dl_rules, rules,
+				       n * sizeof(*rules));
+			g_wdi3.last_qmi_dl_cached_cnt = n;
+			g_wdi3.last_qmi_dl_valid = true;
+		}
+	} else {
 		u60_wdi3_invalidate_qmi_dl_cache_locked();
+		if (rc == -EAGAIN && !g_wdi3.pm_suspending &&
+		    u60_any_offload_pipe_active() &&
+		    g_wdi3.qmi_dl_eagain_retries <
+		    U60_WDI3_QMI_DL_EAGAIN_MAX_RETRIES) {
+			unsigned int shift =
+				min_t(u32, g_wdi3.qmi_dl_eagain_retries, 3U);
+			unsigned long retry_delay =
+				min_t(unsigned long, HZ << shift, 5 * HZ);
+
+			g_wdi3.qmi_dl_eagain_retries++;
+			queue_delayed_work(system_wq, &g_wdi3.qmi_dl_work,
+					   retry_delay);
+		}
 	}
 	mutex_unlock(&g_wdi3.lock);
 
@@ -3822,6 +3845,45 @@ static u32 u60_wdi3_count_client_udp_hw_locked(bool is_ipv6, __be32 priv_ip,
 	return cnt;
 }
 
+static bool u60_wdi3_is_quic_udp_flow(const struct u60_bi_conn_entry *c)
+{
+	u16 dport = ntohs(c->target_port);
+	u16 sport = ntohs(c->priv_port);
+
+	return c->ip_proto == IPPROTO_UDP &&
+	       (dport == 443U || dport == 8443U ||
+		sport == 443U || sport == 8443U);
+}
+
+static u8 u60_wdi3_dl_cnt_id_for_conn(const struct u60_bi_conn_entry *c)
+{
+	if (c->is_usb)
+		return c->is_ipv6 ? U60_CNT_USB_DL_V6_OFFLOAD :
+				    U60_CNT_USB_DL_V4_OFFLOAD;
+	if (c->ap_rt_idx >= U60_AP_DL_RT_BASE &&
+	    c->ap_rt_idx < U60_AP_DL_RT_BASE + U60_AP_DL_RT_MAX_SLOTS) {
+		u32 dslot = (u32)(c->ap_rt_idx - U60_AP_DL_RT_BASE);
+
+		return c->is_ipv6 ? U60_CNT_DL_SLOT_V6(dslot) :
+				    U60_CNT_DL_SLOT_V4(dslot);
+	}
+	return c->is_ipv6 ? U60_CNT_DL_V6_OFFLOAD : U60_CNT_DL_V4_OFFLOAD;
+}
+
+static u32 u60_wdi3_count_peer_rt_hw_locked(u8 ap_rt_idx, bool is_ipv6)
+{
+	u32 cnt = 0, k;
+
+	for (k = 0; k < U60_WDI3_MAX_BI_CONNS; k++) {
+		const struct u60_bi_conn_entry *c = &g_wdi3.bi_conns[k];
+
+		if (c->slot_used && c->hw_installed &&
+		    c->ap_rt_idx == ap_rt_idx && c->is_ipv6 == is_ipv6)
+			cnt++;
+	}
+	return cnt;
+}
+
 static int u60_wdi3_find_evictable_hw_bi_victim_ext_locked(
 	int skip_idx, u8 new_proto, bool only_same_client,
 	bool is_ipv6, __be32 priv_ip, const struct in6_addr *sta_ip6)
@@ -3861,6 +3923,21 @@ static int u60_wdi3_find_evictable_hw_bi_victim_ext_locked(
 			continue;
 		}
 
+		if (ipa &&
+		    u60_wdi3_count_peer_rt_hw_locked(cand->ap_rt_idx,
+						     cand->is_ipv6) == 1U) {
+			u64 cur_dl_p = 0, cur_dl_b = 0;
+			u8 dl_cid = u60_wdi3_dl_cnt_id_for_conn(cand);
+
+			if (u60_wdi3_read_fnr_counter(ipa, dl_cid,
+						      &cur_dl_p, &cur_dl_b) &&
+			    cur_dl_p > cand->last_dl_rt_pkts) {
+				cand->last_dl_rt_pkts = cur_dl_p;
+				cand->last_used_jiffies = now;
+				continue;
+			}
+		}
+
 		age = (now > cand->last_used_jiffies) ?
 		      (now - cand->last_used_jiffies) : 0;
 		if (cand->ip_proto == IPPROTO_UDP) {
@@ -3869,15 +3946,25 @@ static int u60_wdi3_find_evictable_hw_bi_victim_ext_locked(
 					cand->is_ipv6, cand->v4.priv_ip,
 					&cand->v6.sta_ip, cand->priv_port,
 					-1, true) > 1U;
+			bool is_quic = u60_wdi3_is_quic_udp_flow(cand);
 
-			if (is_fanout && age >= 1 * HZ)
-				tier = 2;
-			else if (age >= 3 * HZ ||
-				 (new_proto == IPPROTO_TCP &&
-				  cand->last_ul_pkts == 0 && cur_p == 0))
-				tier = 1;
-		} else if (age >= 5 * HZ) {
-			tier = 1;
+			if (is_fanout && age >= 2 * HZ) {
+				tier = 4;
+			} else if (is_quic &&
+				   (age >= U60_WDI3_QUIC_UDP_IDLE_JIFFIES ||
+				    (new_proto == IPPROTO_TCP &&
+				     cand->last_ul_pkts == 0 && cur_p == 0))) {
+				tier = 3;
+			} else if (!is_fanout && !is_quic) {
+				if (age >= U60_WDI3_GAME_UDP_IDLE_JIFFIES ||
+				    (cand->last_ul_pkts == 0 && cur_p == 0 &&
+				     age >= 10 * HZ))
+					tier = 1;
+				else if (age >= 3 * HZ)
+					g_wdi3.game_udp_protected++;
+			}
+		} else if (age >= U60_WDI3_TCP_IDLE_EVICT_JIFFIES) {
+			tier = 2;
 		}
 
 		if (tier > 0 &&
@@ -6066,9 +6153,9 @@ static int u60_wdi3_stats_show(struct seq_file *m, void *v)
 		   g_wdi3.qmi_dl_syncs, g_wdi3.qmi_dl_last_cnt, g_wdi3.qmi_dl_last_rc);
 	seq_printf(m, "qmi_dl_anti_jitter: coalesced=%llu dedup=%llu\n",
 		   g_wdi3.qmi_dl_coalesced, g_wdi3.qmi_dl_dedup_skips);
-	seq_printf(m, "bi_anti_thrash: fanout_skip=%llu client_cap_skip=%llu evictions=%llu\n",
+	seq_printf(m, "bi_anti_thrash: fanout_skip=%llu client_cap_skip=%llu evictions=%llu game_udp_prot=%llu\n",
 		   g_wdi3.fanout_skipped, g_wdi3.client_cap_skipped,
-		   g_wdi3.hw_bi_evictions);
+		   g_wdi3.hw_bi_evictions, g_wdi3.game_udp_protected);
 	seq_printf(m, "tc_setup_ft: indr=%d replace=%llu destroy=%llu stats=%llu\n",
 		   g_wdi3.ft_indr_registered, g_wdi3.tc_ft_replace_calls,
 		   g_wdi3.tc_ft_destroy_calls, g_wdi3.tc_ft_stats_calls);
